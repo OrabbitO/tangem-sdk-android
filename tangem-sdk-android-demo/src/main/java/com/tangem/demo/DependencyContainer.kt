@@ -169,10 +169,6 @@ class DependencyContainer(context: Context) {
             delegate?.onUserCodeRequested(type, cardId)
         }
 
-        override fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {
-            delegate?.onUserCodeEntered(type, cardId, code)
-        }
-
         override fun showWelcomeBackWarning(callback: CompletionCallback<Unit>) {
             delegate?.showWelcomeBackWarning(callback)
         }
