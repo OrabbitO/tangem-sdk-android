@@ -6,7 +6,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.widget.EditText
 import androidx.annotation.UiThread
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.tangem.Log
 import com.tangem.ViewDelegateMessage
@@ -19,6 +22,7 @@ import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.SecurityModeController
 import com.tangem.sdk.extensions.hide
+import com.tangem.sdk.extensions.hideSoftKeyboard
 import com.tangem.sdk.extensions.show
 import com.tangem.sdk.nfc.CompositeNfcLocationProvider
 import com.tangem.sdk.nfc.NfcManager
@@ -126,8 +130,18 @@ class NfcSessionDialog(
         headerWidget.onHowTo = { show(SessionViewDelegateState.HowToTap) {} }
 
         if (featureToggles.isNewUserCodeUiEnabled) roundBottomSheetTopCorners()
+        hideKeyboardWithoutTextField(view)
 
         behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+    }
+
+    // The system shows the keyboard back when the window gets the focus again, e.g. after the saved access code is
+    // picked in the password manager, even though the code is already sent and no text field has the focus
+    private fun hideKeyboardWithoutTextField(view: View) {
+        view.viewTreeObserver.addOnGlobalLayoutListener {
+            val isKeyboardShown = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (isKeyboardShown && view.findFocus() !is EditText) view.hideSoftKeyboard()
+        }
     }
 
     private fun inflateIntoPinCodeContainer(inflater: LayoutInflater, layoutRes: Int): View {
