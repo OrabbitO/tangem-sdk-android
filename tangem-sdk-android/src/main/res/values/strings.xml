@@ -20,6 +20,7 @@
     <string name="biometric_prompt_title">Vault unlocking</string>
     <string name="card_health_warning">There is an issue with your Tangem card. Please contact Tangem Support for assistance.</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_support">Support</string>
     <string name="common_card">card</string>
     <string name="common_card_or_ring">card or ring</string>
     <string name="common_continue">Continue</string>

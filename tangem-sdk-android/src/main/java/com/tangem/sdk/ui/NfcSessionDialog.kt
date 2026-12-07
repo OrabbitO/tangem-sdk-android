@@ -15,6 +15,7 @@ import com.tangem.common.Timer
 import com.tangem.common.UserCodeType
 import com.tangem.common.core.*
 import com.tangem.sdk.CardSdkFeatureToggles
+import com.tangem.sdk.CardSdkSupportRequest
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.SecurityModeController
@@ -38,6 +39,7 @@ class NfcSessionDialog(
     private val compositeProvider: CompositeNfcLocationProvider,
     private val iconScanRes: Int? = null,
     internal val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
+    private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
 ) : BaseSdkDialog(context) {
 
     private lateinit var taskContainer: ViewGroup
@@ -101,6 +103,7 @@ class NfcSessionDialog(
         welcomeBackContainer.removeAllViews()
         welcomeBackContainer.addView(welcomeBackView)
         welcomeBackWidget = AlreadyActivatedWidget(welcomeBackView)
+        welcomeBackWidget.setSupportVisible(onSupportRequested != null)
 
         stateWidgets.add(headerWidget)
         stateWidgets.add(touchCardWidget)
@@ -114,7 +117,10 @@ class NfcSessionDialog(
         if (featureToggles.isNewUserCodeUiEnabled) {
             val pinCodeView = layoutInflater.inflate(R.layout.pin_code_request_layout_v2, pinCodeContainer, false)
             pinCodeContainer.addView(pinCodeView)
-            pinCodeRequestWidgetV2 = PinCodeRequestWidgetV2(pinCodeView).also(stateWidgets::add)
+            pinCodeRequestWidgetV2 = PinCodeRequestWidgetV2(pinCodeView).also { widget ->
+                widget.setSupportVisible(onSupportRequested != null)
+                stateWidgets.add(widget)
+            }
             pinCodeChangeWidgetV2 = PinCodeModificationWidgetV2(
                 inflateIntoPinCodeContainer(layoutInflater, R.layout.pin_code_change_layout_v2),
             ).also(stateWidgets::add)
@@ -294,6 +300,12 @@ class NfcSessionDialog(
             widget.onClose = {
                 dismissWithAnimation = false
                 cancel()
+            }
+            widget.onSupport = {
+                widget.onSupport = null
+                dismissWithAnimation = false
+                cancel()
+                onSupportRequested?.invoke(CardSdkSupportRequest.EnterUserCode(state.type, state.cardId))
             }
             widget.onBottomSheetDismiss = {
                 state.callback(CompletionResult.Failure(TangemSdkError.UserCancelled()))
@@ -502,13 +514,23 @@ class NfcSessionDialog(
 
         welcomeBackWidget.onClose = {
             welcomeBackWidget.onClose = null
-            welcomeBackContainer.hide()
-            taskContainer.show()
-            findDesignBottomSheetView()?.let { it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT }
-            dismissInternal()
-            callback.invoke(CompletionResult.Failure(TangemSdkError.UserCancelled()))
+            closeAlreadyActivated(callback)
+        }
+
+        welcomeBackWidget.onSupport = {
+            welcomeBackWidget.onSupport = null
+            closeAlreadyActivated(callback)
+            onSupportRequested?.invoke(CardSdkSupportRequest.AlreadyActivated)
         }
         setStateAndShow(state, welcomeBackWidget)
+    }
+
+    private fun closeAlreadyActivated(callback: CompletionCallback<Unit>) {
+        welcomeBackContainer.hide()
+        taskContainer.show()
+        findDesignBottomSheetView()?.let { it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT }
+        dismissInternal()
+        callback.invoke(CompletionResult.Failure(TangemSdkError.UserCancelled()))
     }
 
     override fun setStateAndShow(

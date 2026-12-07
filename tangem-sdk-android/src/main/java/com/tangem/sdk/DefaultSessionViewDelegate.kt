@@ -41,6 +41,7 @@ class DefaultSessionViewDelegate(
     private val nfcManager: NfcManager,
     private val activity: ComponentActivity,
     private val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
+    private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
 ) : SessionViewDelegate {
 
     var sdkConfig: Config = Config()
@@ -355,6 +356,7 @@ class DefaultSessionViewDelegate(
             compositeProvider = compositeProvider,
             iconScanRes = iconScanRes,
             featureToggles = featureToggles,
+            onSupportRequested = onSupportRequested,
         )
             .apply {
                 setOwnerActivity(activity)

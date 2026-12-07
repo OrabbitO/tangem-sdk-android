@@ -27,6 +27,7 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
 
     var onContinue: CompletionCallback<String>? = null
     var onClose: VoidCallback? = null
+    var onSupport: VoidCallback? = null
 
     private val tvTitle = mainView.findViewById<TextView>(R.id.tvTitle)
     private val tvSubtitle = mainView.findViewById<TextView>(R.id.tvSubtitle)
@@ -35,6 +36,7 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
     private val btnForgotCode = mainView.findViewById<View>(R.id.btnForgotCode)
     private val btnContinue = mainView.findViewById<Button>(R.id.btnContinue)
     private val btnClose = mainView.findViewById<View>(R.id.btnClose)
+    private val btnSupport = mainView.findViewById<View>(R.id.btnSupport)
 
     init {
         etPinCode.setupImeActionDone { if (btnContinue.isEnabled) btnContinue.performClick() }
@@ -43,6 +45,11 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
             if (tilPinCode.error != null) showError(null)
         }
         btnClose.setOnClickListener { onClose?.invoke() }
+        btnSupport.setOnClickListener { onSupport?.invoke() }
+    }
+
+    fun setSupportVisible(isVisible: Boolean) {
+        btnSupport.show(isVisible)
     }
 
     override fun setState(params: SessionViewDelegateState) {
