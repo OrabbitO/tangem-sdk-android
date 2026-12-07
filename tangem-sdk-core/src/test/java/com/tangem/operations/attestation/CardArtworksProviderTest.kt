@@ -1,10 +1,10 @@
 package com.tangem.operations.attestation
 
 import com.google.common.truth.Truth
+import com.tangem.common.CompletionResult
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.services.ArtworksStorage
-import com.tangem.common.services.Result
 import com.tangem.crypto.CryptoUtils
 import com.tangem.operations.attestation.api.TangemApiResult
 import com.tangem.operations.attestation.api.TangemApiService
@@ -35,7 +35,7 @@ internal class CardArtworksProviderTest {
         val actual = getArtwork()
 
         // Assert
-        Truth.assertThat((actual as Result.Success).data).isEqualTo(cached)
+        Truth.assertThat((actual as CompletionResult.Success).data).isEqualTo(cached)
         coVerify(exactly = 0) { tangemApiService.getCardArtworks(any(), any()) }
     }
 
@@ -48,7 +48,8 @@ internal class CardArtworksProviderTest {
         val actual = getArtwork()
 
         // Assert
-        Truth.assertThat((actual as Result.Failure).error).isInstanceOf(TangemSdkError.NetworkError::class.java)
+        Truth.assertThat((actual as CompletionResult.Failure).error)
+            .isInstanceOf(TangemSdkError.NetworkError::class.java)
     }
 
     @Test
@@ -61,7 +62,8 @@ internal class CardArtworksProviderTest {
         val actual = getArtwork()
 
         // Assert
-        Truth.assertThat((actual as Result.Failure).error).isInstanceOf(TangemSdkError.NetworkError::class.java)
+        Truth.assertThat((actual as CompletionResult.Failure).error)
+            .isInstanceOf(TangemSdkError.NetworkError::class.java)
     }
 
     @Test
@@ -75,7 +77,8 @@ internal class CardArtworksProviderTest {
         val actual = getArtwork()
 
         // Assert
-        Truth.assertThat((actual as Result.Failure).error).isInstanceOf(TangemSdkError.VerificationFailed::class.java)
+        Truth.assertThat((actual as CompletionResult.Failure).error)
+            .isInstanceOf(TangemSdkError.VerificationFailed::class.java)
         coVerify(exactly = 1) { tangemApiService.downloadArtwork(LARGE_URL) }
     }
 
@@ -90,10 +93,11 @@ internal class CardArtworksProviderTest {
         val actual = getArtwork()
 
         // Assert
-        Truth.assertThat((actual as Result.Failure).error).isInstanceOf(TangemSdkError.VerificationFailed::class.java)
+        Truth.assertThat((actual as CompletionResult.Failure).error)
+            .isInstanceOf(TangemSdkError.VerificationFailed::class.java)
     }
 
-    private suspend fun getArtwork(): Result<ByteArray> = CardArtworksProvider(
+    private suspend fun getArtwork(): CompletionResult<ByteArray> = CardArtworksProvider(
         tangemApiService = tangemApiService,
         artworksDirectory = artworksDirectory,
     ).getArtwork(

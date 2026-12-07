@@ -1,13 +1,13 @@
 package com.tangem.operations.attestation
 
 import com.tangem.Log
+import com.tangem.common.CompletionResult
 import com.tangem.common.card.EllipticCurve
 import com.tangem.common.card.FirmwareVersion
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.hexToBytes
 import com.tangem.common.extensions.toHexString
 import com.tangem.common.services.ArtworksStorage
-import com.tangem.common.services.Result
 import com.tangem.crypto.CryptoUtils
 import com.tangem.operations.attestation.api.TangemApiResult
 import com.tangem.operations.attestation.api.TangemApiService
@@ -31,21 +31,23 @@ class CardArtworksProvider(
         firmwareVersion: FirmwareVersion,
         cardPublicKey: ByteArray,
         size: ArtworkSize,
-    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+    ): CompletionResult<ByteArray> = withContext(Dispatchers.IO) {
         store.get(cardId, cardPublicKey, size)?.let {
-            Result.Success(it)
+            CompletionResult.Success(it)
         } ?: when (val result = tangemApiService.getCardArtworks(cardId, cardPublicKey.toHexString())) {
             TangemApiResult.NotFound -> {
-                Result.Failure(TangemSdkError.NetworkError(customMessage = "Empty response: artworks not found"))
+                CompletionResult.Failure(
+                    TangemSdkError.NetworkError(customMessage = "Empty response: artworks not found"),
+                )
             }
             is TangemApiResult.Failure -> {
-                Result.Failure(
+                CompletionResult.Failure(
                     TangemSdkError.NetworkError(customMessage = "Empty response: ${result.cause.message}"),
                 )
             }
             is TangemApiResult.Success -> {
                 val manufacturerPublicKey = ManufacturerPublicKeyProvider(firmwareVersion, manufacturerName).get()
-                    ?: return@withContext Result.Failure(TangemSdkError.VerificationFailed())
+                    ?: return@withContext CompletionResult.Failure(TangemSdkError.VerificationFailed())
                 verifyArtwork(cardId, manufacturerPublicKey, cardPublicKey, size, result.data)
             }
         }
@@ -58,9 +60,9 @@ class CardArtworksProvider(
         cardPublicKey: ByteArray,
         size: ArtworkSize,
         response: CardArtworks,
-    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+    ): CompletionResult<ByteArray> = withContext(Dispatchers.IO) {
         if (response.imageLargeSignature.isEmpty() || response.imageLargeUrl.isEmpty()) {
-            return@withContext Result.Failure(TangemSdkError.VerificationFailed())
+            return@withContext CompletionResult.Failure(TangemSdkError.VerificationFailed())
         }
 
         val hasSmallImage = !response.imageSmallUrl.isNullOrEmpty() && !response.imageSmallSignature.isNullOrEmpty()
@@ -71,8 +73,8 @@ class CardArtworksProvider(
             size = ArtworkSize.LARGE,
             manufacturerPublicKey = manufacturerPublicKey,
         )
-        if (largeImage is Result.Failure) {
-            return@withContext Result.Failure(TangemSdkError.VerificationFailed())
+        if (largeImage is CompletionResult.Failure) {
+            return@withContext CompletionResult.Failure(TangemSdkError.VerificationFailed())
         }
         val smallImage = if (hasSmallImage) {
             getVerifiedImage(
@@ -88,7 +90,7 @@ class CardArtworksProvider(
 
         when (size) {
             ArtworkSize.LARGE -> largeImage
-            ArtworkSize.SMALL -> if (smallImage != null && smallImage is Result.Success) {
+            ArtworkSize.SMALL -> if (smallImage != null && smallImage is CompletionResult.Success) {
                 smallImage
             } else {
                 Log.error { "CardArtworksProvider: No small image" }
@@ -102,10 +104,10 @@ class CardArtworksProvider(
         manufacturerPublicKey: ManufacturerPublicKey,
         signature: String,
         size: ArtworkSize,
-    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+    ): CompletionResult<ByteArray> = withContext(Dispatchers.IO) {
         when (val imageResult = downloadImage(url)) {
-            is Result.Failure -> imageResult
-            is Result.Success -> {
+            is CompletionResult.Failure -> imageResult
+            is CompletionResult.Success -> {
                 val artworkId = getArtworkIdFromUrl(url)
                 val prefix = "artwork|${size.name.lowercase()}|$artworkId|".encodeToByteArray()
                 val message = prefix + imageResult.data
@@ -118,9 +120,9 @@ class CardArtworksProvider(
                 )
 
                 if (isValid) {
-                    Result.Success(imageResult.data)
+                    CompletionResult.Success(imageResult.data)
                 } else {
-                    Result.Failure(TangemSdkError.VerificationFailed())
+                    CompletionResult.Failure(TangemSdkError.VerificationFailed())
                 }
             }
         }
@@ -130,26 +132,26 @@ class CardArtworksProvider(
         return url.substringAfterLast('/').substringBeforeLast('.')
     }
 
-    private suspend fun downloadImage(url: String): Result<ByteArray> {
+    private suspend fun downloadImage(url: String): CompletionResult<ByteArray> {
         return when (val result = tangemApiService.downloadArtwork(url)) {
-            is TangemApiResult.Success -> Result.Success(result.data)
-            TangemApiResult.NotFound -> Result.Failure(TangemSdkError.NetworkError("Artwork image not found"))
-            is TangemApiResult.Failure -> Result.Failure(TangemSdkError.ExceptionError(result.cause))
+            is TangemApiResult.Success -> CompletionResult.Success(result.data)
+            TangemApiResult.NotFound -> CompletionResult.Failure(TangemSdkError.NetworkError("Artwork image not found"))
+            is TangemApiResult.Failure -> CompletionResult.Failure(TangemSdkError.ExceptionError(result.cause))
         }
     }
 
     private fun storeImages(
-        largeImage: Result<ByteArray>,
-        smallImage: Result<ByteArray>?,
+        largeImage: CompletionResult<ByteArray>,
+        smallImage: CompletionResult<ByteArray>?,
         cardId: String,
         cardPublicKey: ByteArray,
     ) {
-        if (smallImage != null && smallImage is Result.Success) {
+        if (smallImage != null && smallImage is CompletionResult.Success) {
             store.store(cardId, cardPublicKey, ArtworkSize.SMALL, smallImage.data)
-        } else if (largeImage is Result.Success) {
+        } else if (largeImage is CompletionResult.Success) {
             store.store(cardId, cardPublicKey, ArtworkSize.SMALL, largeImage.data)
         }
-        if (largeImage is Result.Success) {
+        if (largeImage is CompletionResult.Success) {
             store.store(cardId, cardPublicKey, ArtworkSize.LARGE, largeImage.data)
         }
     }

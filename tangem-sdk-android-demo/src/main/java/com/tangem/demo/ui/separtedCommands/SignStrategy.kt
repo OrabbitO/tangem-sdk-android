@@ -1,7 +1,6 @@
 package com.tangem.demo.ui.separtedCommands
 
 import com.tangem.common.extensions.hexToBytes
-import com.tangem.common.services.Result
 
 /**
 [REDACTED_AUTHOR]
@@ -26,14 +25,9 @@ abstract class SignStrategy<HexData, SignData>(
             return
         }
 
-        when (val result = convert()) {
-            is Result.Success -> {
-                executeStrategy(result.data)
-            }
-            is Result.Failure -> {
-                onError?.invoke(result.error.localizedMessage ?: "Unknown error")
-            }
-        }
+        convert()
+            .onSuccess(::executeStrategy)
+            .onFailure { onError?.invoke(it.localizedMessage ?: "Unknown error") }
     }
 
     protected abstract fun executeWithRandomHashes()
@@ -64,9 +58,9 @@ class SingleSignStrategy(
     override fun getHexData(): String = hexHashes
 
     override fun convert(): Result<ByteArray> = try {
-        Result.Success(getHexData().hexToBytes())
+        Result.success(getHexData().hexToBytes())
     } catch (e: Exception) {
-        Result.Failure(Throwable("Invalid HEX"))
+        Result.failure(Throwable("Invalid HEX"))
     }
 
     override fun executeStrategy(dataToSign: ByteArray) {
@@ -96,9 +90,9 @@ class MultiplySignStrategy(
 
     override fun convert(): Result<Array<ByteArray>> = try {
         val dataToSign = getHexData().map { it.hexToBytes() }.toTypedArray()
-        Result.Success(dataToSign)
+        Result.success(dataToSign)
     } catch (e: Exception) {
-        Result.Failure(Throwable("Invalid HEX"))
+        Result.failure(Throwable("Invalid HEX"))
     }
 
     override fun executeStrategy(dataToSign: Array<ByteArray>) {
