@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.tangem.common.CompletionResult
+import com.tangem.common.UserCodeType
 import com.tangem.common.core.TangemSdkError
 import com.tangem.operations.resetcode.ResetCodesViewState
 import com.tangem.sdk.CardSdkFeatureToggles
@@ -100,7 +101,8 @@ class ResetCodesDialog(
     private fun showRequestCodeByToggle(state: ResetCodesViewState.RequestCode) {
         val intro = introWidget
         val changeWidget = pinCodeChangeWidgetV2
-        if (intro != null && changeWidget != null) {
+        // the new screens are about the access code only
+        if (intro != null && changeWidget != null && state.type == UserCodeType.AccessCode) {
             showIntro(state, intro, changeWidget)
         } else {
             showRequestCode(state)
@@ -144,22 +146,33 @@ class ResetCodesDialog(
         enableBottomSheetAnimation()
         showFullScreen(true)
 
-        // closing the dialog on the intro or on the new code screen cancels the flow until the new code is accepted
-        changeWidget.onBottomSheetDismiss = {
-            state.callback(CompletionResult.Failure(TangemSdkError.UserCancelled()))
+        // the new code screen sends the code with a delay, so it may come after the dialog is closed: the first
+        // answer wins
+        var isAnswered = false
+        val answer: (CompletionResult<String>) -> Unit = { result ->
+            if (!isAnswered) {
+                isAnswered = true
+                state.callback(result)
+            }
         }
+        // closing the dialog on the intro or on the new code screen cancels the flow until the new code is accepted
+        changeWidget.onBottomSheetDismiss = { answer(CompletionResult.Failure(TangemSdkError.UserCancelled())) }
         intro.onClose = ::close
         intro.onSupport = { requestSupport(state) }
         intro.onContinue = {
             intro.onContinue = null
-            showNewCode(state, changeWidget)
+            showNewCode(state, changeWidget, answer)
         }
 
         setStateAndShow(state.toPinChangeRequested(), intro)
         performHapticFeedback()
     }
 
-    private fun showNewCode(state: ResetCodesViewState.RequestCode, widget: PinCodeModificationWidgetV2) {
+    private fun showNewCode(
+        state: ResetCodesViewState.RequestCode,
+        widget: PinCodeModificationWidgetV2,
+        answer: (CompletionResult<String>) -> Unit,
+    ) {
         enableBottomSheetAnimation()
 
         widget.onClose = ::close
@@ -167,7 +180,7 @@ class ResetCodesDialog(
         widget.onSave = { code ->
             widget.onBottomSheetDismiss = null
             widget.onSave = null
-            state.callback(CompletionResult.Success(code.trim()))
+            answer(CompletionResult.Success(code.trim()))
         }
 
         // the device number isn't shown: the code is changed on the device tapped in the next step
