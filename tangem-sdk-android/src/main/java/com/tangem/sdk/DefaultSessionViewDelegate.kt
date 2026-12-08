@@ -70,9 +70,6 @@ class DefaultSessionViewDelegate(
     @Volatile
     private var requestedCardId: String? = null
 
-    @Volatile
-    private var codeFromPasswordManager: String? = null
-
     override suspend fun onSessionStarted(
         cardId: String?,
         message: ViewDelegateMessage?,
@@ -116,7 +113,7 @@ class DefaultSessionViewDelegate(
         val accessCodeSave = accessCodeSaveTracker.takeOnSessionSucceeded()
         // the app resets the format once the session returns, before the dialog is closed and the save is offered
         val cardIdDisplayFormat = sdkConfig.cardIdDisplayFormat
-        val state = if (accessCodeSave?.isNewCode == true) {
+        val state = if (accessCodeSave != null) {
             SessionViewDelegateState.AccessCodeChanged(formatCardIdSuffix(accessCodeSave.cardId))
         } else {
             SessionViewDelegateState.Success(message)
@@ -196,17 +193,6 @@ class DefaultSessionViewDelegate(
 
     override fun onUserCodeRequested(type: UserCodeType, cardId: String?) {
         requestedCardId = cardId
-    }
-
-    override fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {
-        val isFromPasswordManager = code == codeFromPasswordManager
-        codeFromPasswordManager = null
-        if (isFromPasswordManager && cardId != null) {
-            // the code is already in the password manager, so offering to save it again makes no sense
-            accessCodePasswordSaver.markOffered(cardId)
-            return
-        }
-        accessCodeSaveTracker.onUserCodeEntered(type, cardId, code)
     }
 
     override fun showWelcomeBackWarning(callback: CompletionCallback<Unit>) {
@@ -299,7 +285,6 @@ class DefaultSessionViewDelegate(
         val request = accessCodePasswordSaver.savedCodeRequest(cardId, sdkConfig.cardIdDisplayFormat)
         return PendingGetCredentialRequest(request) { response ->
             val code = accessCodePasswordSaver.savedCode(response) ?: return@PendingGetCredentialRequest
-            codeFromPasswordManager = code
             dialog.submitSavedAccessCode(code)
         }
     }

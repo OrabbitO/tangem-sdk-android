@@ -34,7 +34,6 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class AccessCodePasswordSaver internal constructor(
     private val credentialManager: CredentialManager,
-    private val offers: AccessCodeSaveOffers,
     private val awaitCardRemoved: suspend () -> Boolean,
 ) {
 
@@ -46,7 +45,6 @@ class AccessCodePasswordSaver internal constructor(
      */
     constructor(context: Context, nfcManager: NfcManager?) : this(
         credentialManager = CredentialManager.create(context),
-        offers = SharedPreferencesAccessCodeSaveOffers(context),
         awaitCardRemoved = { nfcManager?.awaitTagRemoved() ?: true },
     )
 
@@ -70,7 +68,6 @@ class AccessCodePasswordSaver internal constructor(
         save: AccessCodeSave,
         cardIdDisplayFormat: CardIdDisplayFormat,
     ) {
-        if (!save.isNewCode && offers.wasOffered(save.cardId)) return
         // if the card is held longer, the sheet is shown anyway: a covered sheet does not block the flow
         when (withTimeoutOrNull(CARD_REMOVAL_TIMEOUT_MS) { awaitCardRemoved() }) {
             null -> Log.view { "The card is still at the phone, offering to save the access code anyway" }
@@ -81,8 +78,6 @@ class AccessCodePasswordSaver internal constructor(
             }
             true -> Unit
         }
-        // a declined offer counts too: the user is not asked again for a code they entered
-        offers.markOffered(save.cardId)
         try {
             val request = CreatePasswordRequest(
                 id = username(save.cardId, save.productType, cardIdDisplayFormat),
@@ -110,10 +105,6 @@ class AccessCodePasswordSaver internal constructor(
 
     internal fun savedCode(response: GetCredentialResponse): String? =
         (response.credential as? PasswordCredential)?.password
-
-    internal fun markOffered(cardId: String) {
-        offers.markOffered(cardId)
-    }
 
     // Credential Manager never answers if its sheet is closed by another app opened on top, e.g. the one the system
     // opens for the card left at the phone once the sheet has paused the app and turned NFC reader mode off
