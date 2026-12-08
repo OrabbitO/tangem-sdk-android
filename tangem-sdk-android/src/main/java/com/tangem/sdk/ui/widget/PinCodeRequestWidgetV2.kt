@@ -12,6 +12,7 @@ import com.tangem.common.UserCodeType
 import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.VoidCallback
+import com.tangem.sdk.CARD_ID_SUFFIX_PREFIX
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.dpToPx
@@ -62,7 +63,10 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
             },
         )
         tvSubtitle.text = params.cardIdSuffix
-            ?.let { getFormattedString(R.string.user_code_request_subtitle_with_card_format, it) }
+            ?.let { suffix ->
+                val formattedSuffix = "$CARD_ID_SUFFIX_PREFIX$suffix"
+                getFormattedString(R.string.user_code_request_subtitle_with_card_format, formattedSuffix)
+            }
             ?: getString(R.string.user_code_request_subtitle)
         tilPinCode.hint = getString(
             when (params.type) {

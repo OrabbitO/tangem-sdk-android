@@ -7,6 +7,7 @@ import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.tangem.common.extensions.VoidCallback
+import com.tangem.sdk.CARD_ID_SUFFIX_PREFIX
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.hideSoftKeyboard
@@ -46,7 +47,9 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
         if (params !is SessionViewDelegateState.PinChangeRequested) return
 
         tvSubtitle.text = params.cardIdSuffix
-            ?.let { getFormattedString(R.string.user_code_change_subtitle_with_card_format, it) }
+            ?.let { suffix ->
+                getFormattedString(R.string.user_code_change_subtitle_with_card_format, "$CARD_ID_SUFFIX_PREFIX$suffix")
+            }
             ?: getString(R.string.user_code_change_subtitle)
         etPinCode.setText("")
         etPinCodeConfirm.setText("")
