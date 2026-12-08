@@ -1,11 +1,9 @@
 package com.tangem.sdk.ui
 
 import android.content.Context
-import android.graphics.Outline
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.widget.EditText
 import androidx.annotation.UiThread
 import androidx.core.view.ViewCompat
@@ -155,17 +153,6 @@ class NfcSessionDialog(
         view.hide()
         pinCodeContainer.addView(view)
         return view
-    }
-
-    private fun roundBottomSheetTopCorners() {
-        val bottomSheet = findDesignBottomSheetView() ?: return
-        val radius = context.resources.getDimension(R.dimen.bottom_sheet_corner_radius)
-        bottomSheet.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height + radius.toInt(), radius)
-            }
-        }
-        bottomSheet.clipToOutline = true
     }
 
     override fun onStop() {

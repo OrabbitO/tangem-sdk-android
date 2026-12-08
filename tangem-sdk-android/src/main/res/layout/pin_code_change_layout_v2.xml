@@ -28,6 +28,21 @@
             app:srcCompat="@drawable/ic_cross_24"
             app:tint="@color/sdk_color_icon_primary" />
 
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/btnSupport"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/common_support"
+            android:focusable="true"
+            android:padding="12dp"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_sdk_chat_24"
+            app:tint="@color/sdk_color_icon_primary" />
+
     </FrameLayout>
 
     <FrameLayout

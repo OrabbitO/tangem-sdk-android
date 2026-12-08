@@ -136,6 +136,18 @@
         <item name="lineHeight">20sp</item>
     </style>
 
+    <style name="TextAppearance.Sdk.Body.Regular" parent="">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">@font/sdk_inter_regular</item>
+        <item name="lineHeight">21sp</item>
+    </style>
+
+    <style name="TextAppearance.Sdk.Caption.Regular" parent="">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">@font/sdk_inter_regular</item>
+        <item name="lineHeight">20sp</item>
+    </style>
+
     <style name="Widget.Sdk.TextInputLayout.UserCode" parent="Widget.MaterialComponents.TextInputLayout.FilledBox">
         <item name="boxBackgroundColor">@android:color/transparent</item>
         <item name="materialThemeOverlay">@style/ThemeOverlay.Sdk.TextInputLayout.UserCode</item>

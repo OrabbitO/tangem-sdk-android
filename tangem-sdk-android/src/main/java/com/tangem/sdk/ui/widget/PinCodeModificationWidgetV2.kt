@@ -11,6 +11,7 @@ import com.tangem.sdk.CARD_ID_SUFFIX_PREFIX
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.hideSoftKeyboard
+import com.tangem.sdk.extensions.show
 import com.tangem.sdk.extensions.showSoftKeyboard
 import com.tangem.sdk.postUI
 import com.tangem.sdk.ui.common.setupImeActionDone
@@ -19,7 +20,9 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
 
     var onSave: ((String) -> Unit)? = null
     var onClose: VoidCallback? = null
+    var onSupport: VoidCallback? = null
 
+    private val btnSupport = mainView.findViewById<View>(R.id.btnSupport)
     private val tvSubtitle = mainView.findViewById<TextView>(R.id.tvSubtitle)
     private val tilPinCodeConfirm = mainView.findViewById<TextInputLayout>(R.id.tilPinCodeConfirm)
     private val etPinCode = mainView.findViewById<TextInputEditText>(R.id.etPinCode)
@@ -33,6 +36,7 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
         etPinCodeConfirm.doAfterTextChanged { onCodesChanged() }
         etPinCodeConfirm.setupImeActionDone { if (btnContinue.isEnabled) btnContinue.performClick() }
         mainView.findViewById<View>(R.id.btnClose).setOnClickListener { onClose?.invoke() }
+        btnSupport.setOnClickListener { onSupport?.invoke() }
         btnContinue.setOnClickListener {
             // guards against performClick() calls that bypass the isEnabled check
             if (validate() != CodesState.MATCH) return@setOnClickListener
@@ -41,6 +45,10 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
             val code = etPinCodeConfirm.text?.toString().orEmpty().trim()
             onSave?.let { save -> postUI(msTime = 250) { save(code) } }
         }
+    }
+
+    fun setSupportVisible(isVisible: Boolean) {
+        btnSupport.show(isVisible)
     }
 
     override fun setState(params: SessionViewDelegateState) {
