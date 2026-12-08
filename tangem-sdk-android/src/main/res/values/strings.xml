@@ -101,12 +101,12 @@
     <string name="user_code_change_access_code_title">New Access Code</string>
     <string name="user_code_change_confirm_access_code_label">Confirm Access Code</string>
     <string name="user_code_change_subtitle">Create a new password, then confirm it for this device</string>
-    <string name="user_code_change_subtitle_with_card_format">Create a new password, then confirm it for this device ••%s</string>
+    <string name="user_code_change_subtitle_with_card_format">Create a new password, then confirm it for this device %s</string>
     <string name="user_code_request_access_code_label">Access Code</string>
     <string name="user_code_request_access_code_title">Enter access code</string>
     <string name="user_code_request_passcode_title">Enter passcode</string>
     <string name="user_code_request_subtitle">The code you created during wallet setup</string>
-    <string name="user_code_request_subtitle_with_card_format">The code you created during wallet setup\nfor your device ••%s</string>
+    <string name="user_code_request_subtitle_with_card_format">The code you created during wallet setup\nfor your device %s</string>
     <string name="user_code_request_warning">If the device came with a code, someone else may have access to this wallet</string>
     <string name="view_delegate_delay">Operation is in progress</string>
     <string name="view_delegate_header_card">Card</string>
