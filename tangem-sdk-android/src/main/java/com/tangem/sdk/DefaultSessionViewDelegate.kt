@@ -16,6 +16,7 @@ import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
 import com.tangem.common.core.TangemError
 import com.tangem.common.extensions.VoidCallback
+import com.tangem.common.formatCardIdSuffix
 import com.tangem.operations.resetcode.ResetCodesViewDelegate
 import com.tangem.sdk.extensions.sdkThemeContext
 import com.tangem.sdk.nfc.CompositeNfcLocationProvider

@@ -69,6 +69,19 @@ class AndroidResetCodesViewDelegate(
         }
     }
 
+    override fun showRestored(
+        type: UserCodeType,
+        title: String,
+        message: String,
+        cardIdSuffix: String?,
+        onFinish: VoidCallback,
+    ) {
+        postUI {
+            val isShown = resetCodesDialog?.showRestored(type, cardIdSuffix, onFinish) ?: false
+            if (!isShown) showAlert(title = title, message = message, onContinue = onFinish)
+        }
+    }
+
     override fun onUserCodeRestored(type: UserCodeType, cardId: String?, code: String) {
         if (type == UserCodeType.AccessCode) onAccessCodeRestored(cardId, code)
     }

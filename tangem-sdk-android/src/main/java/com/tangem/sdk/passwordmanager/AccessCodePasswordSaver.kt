@@ -14,7 +14,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.tangem.Log
 import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.core.ProductType
-import com.tangem.sdk.formatCardIdSuffix
+import com.tangem.common.formatCardIdSuffix
 import com.tangem.sdk.nfc.NfcManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async

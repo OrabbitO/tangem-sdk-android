@@ -48,6 +48,7 @@ sealed class SessionViewDelegateState {
         val state: ResetPinService.State,
         val cardId: String?,
         val callback: CompletionCallback<Boolean>,
+        val cardIdSuffix: String? = null,
     ) : SessionViewDelegateState()
 
     data class WrongCard(val wrongValueType: WrongValueType) : SessionViewDelegateState()

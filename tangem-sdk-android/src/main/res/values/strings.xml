@@ -80,6 +80,7 @@
     <string name="pin_reset_code_format">Reset %s</string>
     <string name="pin_set_code_confirm_format">Confirm %s</string>
     <string name="pin_set_code_format">Set %s</string>
+    <string name="reset_codes_backup_device">Backup device</string>
     <string name="reset_codes_btn_forgot_your_code">Forgot your code?</string>
     <string name="reset_codes_current_card">Current card</string>
     <string name="reset_codes_intro_assets_body">It\'s just a change of your access code</string>
@@ -93,6 +94,13 @@
     <string name="reset_codes_message_body_restore_final">Tap again the card on which you want to restore the access code</string>
     <string name="reset_codes_message_title_backup">Tap a backup card or ring</string>
     <string name="reset_codes_message_title_restore">Tap the card or ring you want to restore</string>
+    <string name="reset_codes_prepare_backup_message">This is required for security verification to confirm that you own this wallet</string>
+    <string name="reset_codes_prepare_backup_title">Prepare any other backup device from set</string>
+    <string name="reset_codes_prepare_device_again_title">Prepare your device again</string>
+    <string name="reset_codes_prepare_device_again_title_format">Prepare your device %s again</string>
+    <string name="reset_codes_prepare_device_message">The process of password reset will start from this card</string>
+    <string name="reset_codes_prepare_device_title">Prepare your device</string>
+    <string name="reset_codes_prepare_device_title_format">Prepare your device %s</string>
     <string name="reset_codes_scan_confirmation_card">Scan another linked card or ring</string>
     <string name="reset_codes_scan_first_card">Scan the card on which you want to reset the %s</string>
     <string name="reset_codes_scan_to_reset">Scan card or ring to reset user codes</string>
