@@ -73,6 +73,7 @@
     <color name="sdk_color_text_tertiary">#660F0F0F</color>
     <color name="sdk_color_text_status_info">#0090F9</color>
     <color name="sdk_color_text_status_error">#FE4142</color>
+    <color name="sdk_color_text_status_warning">#E68A03</color>
     <color name="sdk_color_border_tertiary">#33000000</color>
     <color name="sdk_color_border_status_error">#FE4142</color>
     <color name="sdk_color_border_status_warning_subtle">#F7CA75</color>

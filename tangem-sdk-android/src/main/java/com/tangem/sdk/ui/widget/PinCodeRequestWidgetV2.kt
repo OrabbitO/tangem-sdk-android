@@ -20,11 +20,15 @@ import com.tangem.sdk.extensions.hideSoftKeyboard
 import com.tangem.sdk.extensions.localizedDescription
 import com.tangem.sdk.extensions.show
 import com.tangem.sdk.extensions.showSoftKeyboard
+import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.postUI
 import com.tangem.sdk.ui.common.NoAutofillTextInputEditText
 import com.tangem.sdk.ui.common.setupImeActionDone
 
-class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(mainView) {
+class PinCodeRequestWidgetV2(
+    mainView: View,
+    private val keepAccessCodeEdgeSpaces: Boolean = false,
+) : BaseSessionDelegateStateWidget(mainView) {
 
     var onContinue: CompletionCallback<String>? = null
     var onClose: VoidCallback? = null
@@ -38,12 +42,19 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
     private val btnContinue = mainView.findViewById<Button>(R.id.btnContinue)
     private val btnClose = mainView.findViewById<View>(R.id.btnClose)
     private val btnSupport = mainView.findViewById<View>(R.id.btnSupport)
+    private val edgeSpacesNote = EdgeSpacesNote(mainView.findViewById(R.id.edgeSpacesNote), keepAccessCodeEdgeSpaces)
+
+    private var userCodeType = UserCodeType.AccessCode
+
+    /** The code sent last time, to tell the user about edge spaces if the card rejects it. */
+    private var lastSubmittedCode: String? = null
 
     init {
         etPinCode.setupImeActionDone { if (btnContinue.isEnabled) btnContinue.performClick() }
         etPinCode.doAfterTextChanged { text ->
             btnContinue.isEnabled = !text.isNullOrBlank()
             if (tilPinCode.error != null) showError(null)
+            edgeSpacesNote.hide()
         }
         btnClose.setOnClickListener { onClose?.invoke() }
         btnSupport.setOnClickListener { onSupport?.invoke() }
@@ -56,6 +67,7 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
     override fun setState(params: SessionViewDelegateState) {
         if (params !is SessionViewDelegateState.PinRequested) return
 
+        userCodeType = params.type
         tvTitle.text = getString(
             when (params.type) {
                 UserCodeType.AccessCode -> R.string.user_code_request_access_code_title
@@ -78,11 +90,12 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
         etPinCode.setText("")
         etPinCode.setSavedCodeRequest(params.savedCodeRequest)
         showError(if (params.isFirstAttempt) null else params.type.wrongCodeMessage())
+        showWrongCodeHint(params)
         postUI(msTime = 1000) { etPinCode.showSoftKeyboard() }
 
         btnContinue.setOnClickListener {
-            val pin = etPinCode.text?.toString().orEmpty().trim()
-            if (pin.isNotEmpty()) submit(CompletionResult.Success(pin))
+            val pin = normalizeUserCode(etPinCode.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
+            if (pin.isNotBlank()) submitCode(pin)
         }
         btnForgotCode.show(params.showForgotButton)
         btnForgotCode.setOnClickListener {
@@ -93,7 +106,17 @@ class PinCodeRequestWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(ma
 
     fun submitSavedCode(code: String) {
         etPinCode.setText(code)
+        submitCode(code)
+    }
+
+    private fun submitCode(code: String) {
+        lastSubmittedCode = code
         submit(CompletionResult.Success(code))
+    }
+
+    private fun showWrongCodeHint(params: SessionViewDelegateState.PinRequested) {
+        if (params.isFirstAttempt) lastSubmittedCode = null
+        edgeSpacesNote.updateForWrongCode(params.type, params.isFirstAttempt, lastSubmittedCode)
     }
 
     private fun submit(result: CompletionResult<String>) {

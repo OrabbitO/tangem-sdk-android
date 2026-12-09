@@ -108,6 +108,13 @@
 
                 </com.google.android.material.textfield.TextInputLayout>
 
+                <include
+                    android:id="@+id/edgeSpacesNote"
+                    layout="@layout/user_code_edge_spaces_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+
                 <TextView
                     android:id="@+id/btnForgotCode"
                     android:layout_width="wrap_content"

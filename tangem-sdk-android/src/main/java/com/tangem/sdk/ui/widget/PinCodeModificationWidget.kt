@@ -16,7 +16,9 @@ import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.hideSoftKeyboard
 import com.tangem.sdk.extensions.showSoftKeyboard
+import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.postUI
+import com.tangem.sdk.ui.common.setPasteEnabled
 import com.tangem.sdk.ui.common.setupImeActionDone
 
 /**
@@ -25,6 +27,7 @@ import com.tangem.sdk.ui.common.setupImeActionDone
 class PinCodeModificationWidget(
     mainView: View,
     private var mode: Mode,
+    private val keepAccessCodeEdgeSpaces: Boolean = false,
 ) : BaseSessionDelegateStateWidget(mainView) {
 
     var onSave: ((String) -> Unit)? = null
@@ -38,8 +41,13 @@ class PinCodeModificationWidget(
     private val etPinCodeConfirm = tilPinCodeConfirm.findViewById<TextInputEditText>(R.id.etPinCode)
 
     private val btnSave = mainView.findViewById<Button>(R.id.btnSaveCode)
+    private val edgeSpacesNote = EdgeSpacesNote(mainView.findViewById(R.id.edgeSpacesNote), keepAccessCodeEdgeSpaces)
 
     private var userCodeType: UserCodeType = UserCodeType.AccessCode
+    private val code: String
+        get() = normalizeUserCode(etPinCode.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
+    private val confirmation: String
+        get() = normalizeUserCode(etPinCodeConfirm.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
     private val pinName: String
         get() = when (userCodeType) {
             UserCodeType.AccessCode -> getString(R.string.pin1)
@@ -58,6 +66,10 @@ class PinCodeModificationWidget(
     override fun setState(params: SessionViewDelegateState) {
         if (params is SessionViewDelegateState.PinChangeRequested) {
             userCodeType = params.type
+            // a pasted code may bring a space the user can't see
+            val isPasteEnabled = !keepAccessCodeEdgeSpaces || params.type != UserCodeType.AccessCode
+            etPinCode.setPasteEnabled(isPasteEnabled)
+            etPinCodeConfirm.setPasteEnabled(isPasteEnabled)
             clearFields()
             btnSave.isEnabled = false
             setStateByMode()
@@ -89,6 +101,8 @@ class PinCodeModificationWidget(
     private fun setupInnerLogic() {
         etPinCode.setErrorStateVisibilityWithDebounce()
         etPinCodeConfirm.setErrorStateVisibilityWithDebounce()
+        etPinCode.doAfterTextChanged { edgeSpacesNote.updateForNewCode(userCodeType, code, confirmation) }
+        etPinCodeConfirm.doAfterTextChanged { edgeSpacesNote.updateForNewCode(userCodeType, code, confirmation) }
 
         btnSave.isEnabled = false
         btnSave.setOnClickListener {
@@ -99,7 +113,7 @@ class PinCodeModificationWidget(
             mainView.hideSoftKeyboard()
             onSave?.let { onSaveClicked ->
                 postUI(msTime = 250) {
-                    onSaveClicked(requireNotNull(etPinCodeConfirm.text?.toString()))
+                    onSaveClicked(confirmation)
                 }
             }
         }
@@ -153,10 +167,10 @@ class PinCodeModificationWidget(
     }
 
     private fun getInputFieldsState(): CheckCodesState {
-        val code1 = etPinCode.text?.toString() ?: ""
-        val code2 = etPinCodeConfirm.text?.toString() ?: ""
+        val code1 = code
+        val code2 = confirmation
 
-        if (code1.isEmpty() || code2.isEmpty()) return CheckCodesState.UNDEFINED
+        if (code1.isBlank() || code2.isBlank()) return CheckCodesState.UNDEFINED
         if (code1.length < PIN_CODE_MIN_LENGTH || code2.length < PIN_CODE_MIN_LENGTH) {
             return CheckCodesState.TOO_SHORT
         }

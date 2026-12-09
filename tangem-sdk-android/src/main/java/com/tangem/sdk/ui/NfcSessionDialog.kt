@@ -18,6 +18,7 @@ import com.tangem.common.core.*
 import com.tangem.sdk.CardSdkFeatureToggles
 import com.tangem.sdk.CardSdkSupportRequest
 import com.tangem.sdk.R
+import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.SecurityModeController
 import com.tangem.sdk.extensions.hide
@@ -88,10 +89,12 @@ class NfcSessionDialog(
         touchCardWidget = TouchCardWidget(view.findViewById(R.id.flImageContainer), nfcLocationData)
         touchCardWidget.setIconScanRes(iconScanRes)
         progressStateWidget = ProgressbarStateWidget(view.findViewById(R.id.clProgress))
-        pinCodeRequestWidget = PinCodeRequestWidget(view.findViewById(R.id.csPinCode))
+        val keepEdgeSpaces = featureToggles.isAccessCodeEdgeSpacesEnabled
+        pinCodeRequestWidget = PinCodeRequestWidget(view.findViewById(R.id.csPinCode), keepEdgeSpaces)
         pinCodeSetChangeWidget = PinCodeModificationWidget(
             view.findViewById(R.id.llChangePin),
             PinCodeModificationWidget.Mode.SET,
+            keepEdgeSpaces,
         )
         messageWidget = MessageWidget(view.findViewById(R.id.llMessage))
         howToTapWidget = HowToTapWidget(howToContainer, nfcManager, compositeProvider)
@@ -119,12 +122,13 @@ class NfcSessionDialog(
         if (featureToggles.isNewUserCodeUiEnabled) {
             val pinCodeView = layoutInflater.inflate(R.layout.pin_code_request_layout_v2, pinCodeContainer, false)
             pinCodeContainer.addView(pinCodeView)
-            pinCodeRequestWidgetV2 = PinCodeRequestWidgetV2(pinCodeView).also { widget ->
+            pinCodeRequestWidgetV2 = PinCodeRequestWidgetV2(pinCodeView, keepEdgeSpaces).also { widget ->
                 widget.setSupportVisible(onSupportRequested != null)
                 stateWidgets.add(widget)
             }
             pinCodeChangeWidgetV2 = PinCodeModificationWidgetV2(
                 inflateIntoPinCodeContainer(layoutInflater, R.layout.pin_code_change_layout_v2),
+                keepEdgeSpaces,
             ).also(stateWidgets::add)
             accessCodeChangedWidget = AccessCodeChangedWidget(
                 inflateIntoPinCodeContainer(layoutInflater, R.layout.access_code_changed_layout),
@@ -371,7 +375,7 @@ class NfcSessionDialog(
             widget.onBottomSheetDismiss = null
             widget.onSave = null
             setStateAndShow(getEmptyOnReadyEvent(), headerWidget, touchCardWidget, messageWidget)
-            postUI(msTime = 200) { state.callback(CompletionResult.Success(code.trim())) }
+            postUI(msTime = 200) { state.callback(CompletionResult.Success(state.normalize(code))) }
         }
 
         setStateAndShow(state, widget)
@@ -420,7 +424,7 @@ class NfcSessionDialog(
             pinCodeSetChangeWidget.onSave = null
 
             setStateAndShow(getEmptyOnReadyEvent(), headerWidget, touchCardWidget, messageWidget)
-            postUI(msTime = 200) { state.callback(CompletionResult.Success(it.trim())) }
+            postUI(msTime = 200) { state.callback(CompletionResult.Success(state.normalize(it))) }
         }
 
         setStateAndShow(state, headerWidget, pinCodeSetChangeWidget)
@@ -612,6 +616,10 @@ class NfcSessionDialog(
         return "https://tangem.com/embed/$actualLanguage/blog/post/preactivated-wallets/" +
             "?utm_source=tangem-app&utm_medium=app" +
             "&utm_campaign=articles-sdk-$actualLanguage&utm_content=devicelang-$deviceLang"
+    }
+
+    private fun SessionViewDelegateState.PinChangeRequested.normalize(code: String): String {
+        return normalizeUserCode(code, type, featureToggles.isAccessCodeEdgeSpacesEnabled)
     }
 
     private companion object {

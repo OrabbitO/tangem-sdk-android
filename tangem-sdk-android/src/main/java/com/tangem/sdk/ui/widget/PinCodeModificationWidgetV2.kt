@@ -6,6 +6,7 @@ import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import com.tangem.common.UserCodeType
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.sdk.CARD_ID_SUFFIX_PREFIX
 import com.tangem.sdk.R
@@ -13,10 +14,15 @@ import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.hideSoftKeyboard
 import com.tangem.sdk.extensions.show
 import com.tangem.sdk.extensions.showSoftKeyboard
+import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.postUI
+import com.tangem.sdk.ui.common.setPasteEnabled
 import com.tangem.sdk.ui.common.setupImeActionDone
 
-class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidget(mainView) {
+class PinCodeModificationWidgetV2(
+    mainView: View,
+    private val keepAccessCodeEdgeSpaces: Boolean = false,
+) : BaseSessionDelegateStateWidget(mainView) {
 
     var onSave: ((String) -> Unit)? = null
     var onClose: VoidCallback? = null
@@ -28,6 +34,13 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
     private val etPinCode = mainView.findViewById<TextInputEditText>(R.id.etPinCode)
     private val etPinCodeConfirm = mainView.findViewById<TextInputEditText>(R.id.etPinCodeConfirm)
     private val btnContinue = mainView.findViewById<Button>(R.id.btnContinue)
+    private val edgeSpacesNote = EdgeSpacesNote(mainView.findViewById(R.id.edgeSpacesNote), keepAccessCodeEdgeSpaces)
+
+    private var userCodeType = UserCodeType.AccessCode
+    private val code: String
+        get() = normalizeUserCode(etPinCode.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
+    private val confirmation: String
+        get() = normalizeUserCode(etPinCodeConfirm.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
 
     private val showValidationError = Runnable { showError(validate()) }
 
@@ -42,7 +55,7 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
             if (validate() != CodesState.MATCH) return@setOnClickListener
             mainView.requestFocus()
             mainView.hideSoftKeyboard()
-            val code = etPinCodeConfirm.text?.toString().orEmpty().trim()
+            val code = confirmation
             onSave?.let { save -> postUI(msTime = 250) { save(code) } }
         }
     }
@@ -54,6 +67,11 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
     override fun setState(params: SessionViewDelegateState) {
         if (params !is SessionViewDelegateState.PinChangeRequested) return
 
+        userCodeType = params.type
+        // a pasted code may bring a space the user can't see
+        val isPasteEnabled = !keepAccessCodeEdgeSpaces || params.type != UserCodeType.AccessCode
+        etPinCode.setPasteEnabled(isPasteEnabled)
+        etPinCodeConfirm.setPasteEnabled(isPasteEnabled)
         tvSubtitle.text = params.cardIdSuffix
             ?.let { suffix ->
                 getFormattedString(R.string.user_code_change_subtitle_with_card_format, "$CARD_ID_SUFFIX_PREFIX$suffix")
@@ -67,6 +85,7 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
     }
 
     private fun onCodesChanged() {
+        edgeSpacesNote.updateForNewCode(userCodeType, code, confirmation)
         val state = validate()
         btnContinue.isEnabled = state == CodesState.MATCH
         mainView.removeCallbacks(showValidationError)
@@ -92,10 +111,10 @@ class PinCodeModificationWidgetV2(mainView: View) : BaseSessionDelegateStateWidg
     }
 
     private fun validate(): CodesState {
-        val code = etPinCode.text?.toString().orEmpty().trim()
-        val confirmation = etPinCodeConfirm.text?.toString().orEmpty().trim()
+        val code = code
+        val confirmation = confirmation
         return when {
-            code.isEmpty() || confirmation.isEmpty() -> CodesState.UNDEFINED
+            code.isBlank() || confirmation.isBlank() -> CodesState.UNDEFINED
             code.length < PIN_CODE_MIN_LENGTH || confirmation.length < PIN_CODE_MIN_LENGTH -> CodesState.TOO_SHORT
             code == confirmation -> CodesState.MATCH
             else -> CodesState.NOT_MATCH

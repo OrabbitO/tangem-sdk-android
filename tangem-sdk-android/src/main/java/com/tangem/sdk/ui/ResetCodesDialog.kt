@@ -13,6 +13,7 @@ import com.tangem.operations.resetcode.ResetCodesViewState
 import com.tangem.sdk.CardSdkFeatureToggles
 import com.tangem.sdk.CardSdkSupportRequest
 import com.tangem.sdk.R
+import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.SessionViewDelegateState
 import com.tangem.sdk.extensions.hide
 import com.tangem.sdk.extensions.show
@@ -51,6 +52,7 @@ class ResetCodesDialog(
         pinCodeSetChangeWidget = PinCodeModificationWidget(
             mainView = view.findViewById(R.id.llChangePin),
             mode = PinCodeModificationWidget.Mode.RESET,
+            keepAccessCodeEdgeSpaces = featureToggles.isAccessCodeEdgeSpacesEnabled,
         )
         resetCodesWidget = ResetCodesWidget(view.findViewById(R.id.reset_codes))
 
@@ -69,6 +71,7 @@ class ResetCodesDialog(
             }
             pinCodeChangeWidgetV2 = PinCodeModificationWidgetV2(
                 inflateIntoFullScreenContainer(inflater, R.layout.pin_code_change_layout_v2),
+                featureToggles.isAccessCodeEdgeSpacesEnabled,
             ).also { widget ->
                 widget.setSupportVisible(isSupportVisible)
                 stateWidgets.add(widget)
@@ -126,7 +129,7 @@ class ResetCodesDialog(
             pinCodeSetChangeWidget.onBottomSheetDismiss = null
             pinCodeSetChangeWidget.onSave = null
 
-            state.callback(CompletionResult.Success(it.trim()))
+            state.callback(CompletionResult.Success(normalize(it, state.type)))
         }
 
         val viewState = SessionViewDelegateState.PinChangeRequested(
@@ -180,7 +183,7 @@ class ResetCodesDialog(
         widget.onSave = { code ->
             widget.onBottomSheetDismiss = null
             widget.onSave = null
-            answer(CompletionResult.Success(code.trim()))
+            answer(CompletionResult.Success(normalize(code, state.type)))
         }
 
         // the device number isn't shown: the code is changed on the device tapped in the next step
@@ -229,4 +232,8 @@ class ResetCodesDialog(
         cardId = cardId,
         callback = callback,
     )
+
+    private fun normalize(code: String, type: UserCodeType): String {
+        return normalizeUserCode(code, type, featureToggles.isAccessCodeEdgeSpacesEnabled)
+    }
 }
