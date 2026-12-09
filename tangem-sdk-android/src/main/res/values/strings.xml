@@ -82,6 +82,11 @@
     <string name="pin_set_code_format">Set %s</string>
     <string name="reset_codes_btn_forgot_your_code">Forgot your code?</string>
     <string name="reset_codes_current_card">Current card</string>
+    <string name="reset_codes_intro_assets_body">It\'s just a change of your access code</string>
+    <string name="reset_codes_intro_assets_title">It doesn\'t affect your assets</string>
+    <string name="reset_codes_intro_backup_body">You will need it to confirm change of the Access Code</string>
+    <string name="reset_codes_intro_backup_title">Prepare your second backup card or ring</string>
+    <string name="reset_codes_intro_subtitle">Change it with another card</string>
     <string name="reset_codes_linked_card">Linked card</string>
     <string name="reset_codes_message_body_backup">Tap the linked card</string>
     <string name="reset_codes_message_body_restore">First, prepare the card or ring for restore process</string>

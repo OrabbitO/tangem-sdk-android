@@ -15,6 +15,8 @@ import com.tangem.sdk.ui.ResetCodesDialog
 class AndroidResetCodesViewDelegate(
     val activity: Activity,
     private val onAccessCodeRestored: (cardId: String?, accessCode: String) -> Unit = { _, _ -> },
+    private val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
+    private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
 ) : ResetCodesViewDelegate {
 
     override var stopSessionCallback: VoidCallback = {}
@@ -72,7 +74,11 @@ class AndroidResetCodesViewDelegate(
     }
 
     private fun createResetCodesDialog(): ResetCodesDialog {
-        return ResetCodesDialog(activity.sdkThemeContext()).apply {
+        return ResetCodesDialog(
+            context = activity.sdkThemeContext(),
+            featureToggles = featureToggles,
+            onSupportRequested = onSupportRequested,
+        ).apply {
             resetCodesDialog = this
 
             setOwnerActivity(activity)

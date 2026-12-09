@@ -3,21 +3,38 @@ package com.tangem.sdk.ui
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import androidx.core.view.isVisible
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.tangem.common.CompletionResult
+import com.tangem.common.UserCodeType
 import com.tangem.common.core.TangemSdkError
 import com.tangem.operations.resetcode.ResetCodesViewState
+import com.tangem.sdk.CardSdkFeatureToggles
+import com.tangem.sdk.CardSdkSupportRequest
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
+import com.tangem.sdk.extensions.hide
+import com.tangem.sdk.extensions.show
 import com.tangem.sdk.ui.widget.HeaderWidget
 import com.tangem.sdk.ui.widget.PinCodeModificationWidget
+import com.tangem.sdk.ui.widget.PinCodeModificationWidgetV2
+import com.tangem.sdk.ui.widget.ResetCodesIntroWidget
 import com.tangem.sdk.ui.widget.ResetCodesWidget
 
-class ResetCodesDialog(context: Context) : BaseSdkDialog(context) {
+class ResetCodesDialog(
+    context: Context,
+    private val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
+    private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
+) : BaseSdkDialog(context) {
 
+    private lateinit var taskContainer: View
+    private lateinit var fullScreenContainer: ViewGroup
     private lateinit var pinCodeSetChangeWidget: PinCodeModificationWidget
     private lateinit var resetCodesWidget: ResetCodesWidget
     private lateinit var headerWidget: HeaderWidget
+    private var introWidget: ResetCodesIntroWidget? = null
+    private var pinCodeChangeWidgetV2: PinCodeModificationWidgetV2? = null
 
     init {
         val dialogView =
@@ -28,6 +45,8 @@ class ResetCodesDialog(context: Context) : BaseSdkDialog(context) {
     override fun setContentView(view: View) {
         super.setContentView(view)
 
+        taskContainer = view.findViewById(R.id.taskContainer)
+        fullScreenContainer = view.findViewById(R.id.fullScreenContainer)
         headerWidget = HeaderWidget(view.findViewById(R.id.llHeader))
         pinCodeSetChangeWidget = PinCodeModificationWidget(
             mainView = view.findViewById(R.id.llChangePin),
@@ -39,8 +58,33 @@ class ResetCodesDialog(context: Context) : BaseSdkDialog(context) {
         stateWidgets.add(pinCodeSetChangeWidget)
         stateWidgets.add(resetCodesWidget)
 
+        if (featureToggles.isNewUserCodeUiEnabled) {
+            val isSupportVisible = onSupportRequested != null
+            val inflater = LayoutInflater.from(view.context)
+            introWidget = ResetCodesIntroWidget(
+                inflateIntoFullScreenContainer(inflater, R.layout.reset_codes_intro_layout),
+            ).also { widget ->
+                widget.setSupportVisible(isSupportVisible)
+                stateWidgets.add(widget)
+            }
+            pinCodeChangeWidgetV2 = PinCodeModificationWidgetV2(
+                inflateIntoFullScreenContainer(inflater, R.layout.pin_code_change_layout_v2),
+            ).also { widget ->
+                widget.setSupportVisible(isSupportVisible)
+                stateWidgets.add(widget)
+            }
+            roundBottomSheetTopCorners()
+        }
+
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
         show()
+    }
+
+    private fun inflateIntoFullScreenContainer(inflater: LayoutInflater, layoutRes: Int): View {
+        val view = inflater.inflate(layoutRes, fullScreenContainer, false)
+        view.hide()
+        fullScreenContainer.addView(view)
+        return view
     }
 
     fun showState(state: ResetCodesViewState) {
@@ -49,8 +93,19 @@ class ResetCodesDialog(context: Context) : BaseSdkDialog(context) {
 
         when (state) {
             ResetCodesViewState.Empty -> {}
-            is ResetCodesViewState.RequestCode -> showRequestCode(state)
+            is ResetCodesViewState.RequestCode -> showRequestCodeByToggle(state)
             is ResetCodesViewState.ResetCodes -> showResetCodes(state)
+        }
+    }
+
+    private fun showRequestCodeByToggle(state: ResetCodesViewState.RequestCode) {
+        val intro = introWidget
+        val changeWidget = pinCodeChangeWidgetV2
+        // the new screens are about the access code only
+        if (intro != null && changeWidget != null && state.type == UserCodeType.AccessCode) {
+            showIntro(state, intro, changeWidget)
+        } else {
+            showRequestCode(state)
         }
     }
 
@@ -83,8 +138,68 @@ class ResetCodesDialog(context: Context) : BaseSdkDialog(context) {
         performHapticFeedback()
     }
 
+    private fun showIntro(
+        state: ResetCodesViewState.RequestCode,
+        intro: ResetCodesIntroWidget,
+        changeWidget: PinCodeModificationWidgetV2,
+    ) {
+        enableBottomSheetAnimation()
+        showFullScreen(true)
+
+        // the new code screen sends the code with a delay, so it may come after the dialog is closed: the first
+        // answer wins
+        var isAnswered = false
+        val answer: (CompletionResult<String>) -> Unit = { result ->
+            if (!isAnswered) {
+                isAnswered = true
+                state.callback(result)
+            }
+        }
+        // closing the dialog on the intro or on the new code screen cancels the flow until the new code is accepted
+        changeWidget.onBottomSheetDismiss = { answer(CompletionResult.Failure(TangemSdkError.UserCancelled())) }
+        intro.onClose = ::close
+        intro.onSupport = { requestSupport(state) }
+        intro.onContinue = {
+            intro.onContinue = null
+            showNewCode(state, changeWidget, answer)
+        }
+
+        setStateAndShow(state.toPinChangeRequested(), intro)
+        performHapticFeedback()
+    }
+
+    private fun showNewCode(
+        state: ResetCodesViewState.RequestCode,
+        widget: PinCodeModificationWidgetV2,
+        answer: (CompletionResult<String>) -> Unit,
+    ) {
+        enableBottomSheetAnimation()
+
+        widget.onClose = ::close
+        widget.onSupport = { requestSupport(state) }
+        widget.onSave = { code ->
+            widget.onBottomSheetDismiss = null
+            widget.onSave = null
+            answer(CompletionResult.Success(code.trim()))
+        }
+
+        // the device number isn't shown: the code is changed on the device tapped in the next step
+        setStateAndShow(state.toPinChangeRequested(), widget)
+    }
+
+    private fun close() {
+        dismissWithAnimation = false
+        cancel()
+    }
+
+    private fun requestSupport(state: ResetCodesViewState.RequestCode) {
+        close()
+        onSupportRequested?.invoke(CardSdkSupportRequest.ResetUserCode(state.type, state.cardId))
+    }
+
     private fun showResetCodes(state: ResetCodesViewState.ResetCodes) {
         enableBottomSheetAnimation()
+        showFullScreen(false)
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
 
         val viewState = SessionViewDelegateState.ResetCodes(
@@ -95,4 +210,23 @@ class ResetCodesDialog(context: Context) : BaseSdkDialog(context) {
         )
         setStateAndShow(viewState, resetCodesWidget, headerWidget)
     }
+
+    private fun showFullScreen(show: Boolean) {
+        if (fullScreenContainer.isVisible == show) return
+
+        taskContainer.show(!show)
+        fullScreenContainer.show(show)
+        val sheetHeight = if (show) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
+        findDesignBottomSheetView()?.let {
+            it.layoutParams.height = sheetHeight
+            it.requestLayout()
+        }
+        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+    }
+
+    private fun ResetCodesViewState.RequestCode.toPinChangeRequested() = SessionViewDelegateState.PinChangeRequested(
+        type = type,
+        cardId = cardId,
+        callback = callback,
+    )
 }

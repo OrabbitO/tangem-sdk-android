@@ -54,6 +54,8 @@ class DefaultSessionViewDelegate(
                 offerToSaveAccessCode(save, sdkConfig.cardIdDisplayFormat)
             }
         },
+        featureToggles = featureToggles,
+        onSupportRequested = onSupportRequested,
     )
 
     private var readingDialog: NfcSessionDialog? = null
