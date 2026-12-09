@@ -37,7 +37,6 @@ class PinCodeRequestWidget(
     private val tvWarningMessage = mainView.findViewById<TextView>(R.id.tvWarningMessage)
     private val edgeSpacesNote = EdgeSpacesNote(mainView.findViewById(R.id.edgeSpacesNote), keepAccessCodeEdgeSpaces)
 
-    /** The code sent last time, to tell the user about edge spaces if the card rejects it. */
     private var lastSubmittedCode: String? = null
 
     init {

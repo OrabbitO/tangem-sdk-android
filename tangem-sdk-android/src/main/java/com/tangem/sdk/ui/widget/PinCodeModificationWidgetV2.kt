@@ -68,7 +68,6 @@ class PinCodeModificationWidgetV2(
         if (params !is SessionViewDelegateState.PinChangeRequested) return
 
         userCodeType = params.type
-        // a pasted code may bring a space the user can't see
         val isPasteEnabled = !keepAccessCodeEdgeSpaces || params.type != UserCodeType.AccessCode
         etPinCode.setPasteEnabled(isPasteEnabled)
         etPinCodeConfirm.setPasteEnabled(isPasteEnabled)

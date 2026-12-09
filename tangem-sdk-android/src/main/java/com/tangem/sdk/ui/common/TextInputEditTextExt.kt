@@ -42,10 +42,7 @@ internal fun TextInputEditText.setupImeActionDone(action: () -> Unit) {
     }
 }
 
-/**
- * Turns pasting from the clipboard on or off: the Paste items are removed from the text menus, and clipboard content
- * is dropped. A keyboard's own clipboard suggestions are typed by the keyboard, so they are not blocked.
- */
+// keyboard clipboard suggestions are typed by the keyboard, so they can't be blocked
 internal fun EditText.setPasteEnabled(isEnabled: Boolean) {
     val callback = if (isEnabled) null else NoPasteActionModeCallback
     customInsertionActionModeCallback = callback

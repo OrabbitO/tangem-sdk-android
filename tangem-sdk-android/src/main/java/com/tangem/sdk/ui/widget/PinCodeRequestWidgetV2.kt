@@ -46,7 +46,6 @@ class PinCodeRequestWidgetV2(
 
     private var userCodeType = UserCodeType.AccessCode
 
-    /** The code sent last time, to tell the user about edge spaces if the card rejects it. */
     private var lastSubmittedCode: String? = null
 
     init {
