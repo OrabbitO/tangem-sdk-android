@@ -30,6 +30,7 @@ class ResetCodesDialog(
     context: Context,
     private val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
     private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
+    private val isIntroEnabled: () -> Boolean = { featureToggles.isNewUserCodeUiEnabled },
 ) : BaseSdkDialog(context) {
 
     private lateinit var taskContainer: View
@@ -139,14 +140,23 @@ class ResetCodesDialog(
     private fun showRequestCodeByToggle(state: ResetCodesViewState.RequestCode) {
         // the delegate shows the next flow in the same dialog
         setCancelable(true)
-        val intro = introWidget
         val changeWidget = pinCodeChangeWidgetV2
         // the new screens are about the access code only
-        if (intro != null && changeWidget != null && state.type == UserCodeType.AccessCode) {
-            showIntro(state, intro, changeWidget)
-        } else {
+        if (changeWidget == null || state.type != UserCodeType.AccessCode) {
             showRequestCode(state)
+            return
         }
+
+        enableBottomSheetAnimation()
+        showFullScreen(true)
+        val answer = answerOnce(state, changeWidget)
+        val intro = introWidget
+        if (intro != null && isIntroEnabled()) {
+            showIntro(state = state, intro = intro, changeWidget = changeWidget, answer = answer)
+        } else {
+            showNewCode(state, changeWidget, answer)
+        }
+        performHapticFeedback()
     }
 
     private fun showRequestCode(state: ResetCodesViewState.RequestCode) {
@@ -178,14 +188,10 @@ class ResetCodesDialog(
         performHapticFeedback()
     }
 
-    private fun showIntro(
+    private fun answerOnce(
         state: ResetCodesViewState.RequestCode,
-        intro: ResetCodesIntroWidget,
         changeWidget: PinCodeModificationWidgetV2,
-    ) {
-        enableBottomSheetAnimation()
-        showFullScreen(true)
-
+    ): (CompletionResult<String>) -> Unit {
         // the new code screen sends the code with a delay, so it may come after the dialog is closed: the first
         // answer wins
         var isAnswered = false
@@ -197,6 +203,15 @@ class ResetCodesDialog(
         }
         // closing the dialog on the intro or on the new code screen cancels the flow until the new code is accepted
         changeWidget.onBottomSheetDismiss = { answer(CompletionResult.Failure(TangemSdkError.UserCancelled())) }
+        return answer
+    }
+
+    private fun showIntro(
+        state: ResetCodesViewState.RequestCode,
+        intro: ResetCodesIntroWidget,
+        changeWidget: PinCodeModificationWidgetV2,
+        answer: (CompletionResult<String>) -> Unit,
+    ) {
         intro.onClose = ::close
         intro.onSupport = { requestSupport(state.type, state.cardId) }
         intro.onContinue = {
@@ -205,7 +220,6 @@ class ResetCodesDialog(
         }
 
         setStateAndShow(state.toPinChangeRequested(), intro)
-        performHapticFeedback()
     }
 
     private fun showNewCode(

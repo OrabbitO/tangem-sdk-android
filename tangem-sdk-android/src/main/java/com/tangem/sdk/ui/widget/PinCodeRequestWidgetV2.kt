@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.textfield.TextInputLayout
@@ -47,6 +48,8 @@ class PinCodeRequestWidgetV2(
     private var userCodeType = UserCodeType.AccessCode
 
     private var lastSubmittedCode: String? = null
+
+    private var codeResetUnavailableAlert: AlertDialog? = null
 
     init {
         etPinCode.setupImeActionDone { if (btnContinue.isEnabled) btnContinue.performClick() }
@@ -98,8 +101,12 @@ class PinCodeRequestWidgetV2(
         }
         btnForgotCode.show(params.showForgotButton)
         btnForgotCode.setOnClickListener {
-            showError(null)
-            submit(CompletionResult.Failure(TangemSdkError.UserForgotTheCode()))
+            if (params.canResetCode) {
+                showError(null)
+                submit(CompletionResult.Failure(TangemSdkError.UserForgotTheCode()))
+            } else {
+                showCodeResetUnavailable()
+            }
         }
     }
 
@@ -122,6 +129,15 @@ class PinCodeRequestWidgetV2(
         mainView.requestFocus()
         etPinCode.hideSoftKeyboard()
         postUI(msTime = 250) { onContinue?.invoke(result) }
+    }
+
+    private fun showCodeResetUnavailable() {
+        if (codeResetUnavailableAlert?.isShowing == true) return
+        codeResetUnavailableAlert = AlertDialog.Builder(mainView.context)
+            .setTitle(R.string.reset_codes_unavailable_title)
+            .setMessage(R.string.reset_codes_unavailable_message)
+            .setPositiveButton(R.string.common_ok, null)
+            .show()
     }
 
     private fun showError(message: String?) {

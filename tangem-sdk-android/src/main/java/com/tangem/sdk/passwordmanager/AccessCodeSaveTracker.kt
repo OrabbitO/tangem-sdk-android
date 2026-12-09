@@ -16,7 +16,10 @@ internal data class AccessCodeSave(
  * Keeps the access code set in the current session until the session ends: it is offered for saving only once
  * the card has accepted it. An entered code is never offered, only a saved one is suggested.
  */
-internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
+internal class AccessCodeSaveTracker(
+    private val isOfferedOnChange: () -> Boolean,
+    private val isOfferedOnRestore: () -> Boolean,
+) {
 
     @Volatile
     private var cardId: String? = null
@@ -38,7 +41,7 @@ internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
     }
 
     fun onUserCodeChanged(type: UserCodeType, code: String) {
-        if (isEnabled && type == UserCodeType.AccessCode) accessCode = code
+        if (type == UserCodeType.AccessCode && isOfferedOnChange()) accessCode = code
     }
 
     fun onSessionFailed() {
@@ -46,7 +49,7 @@ internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
     }
 
     fun onAccessCodeRestored(cardId: String?, accessCode: String): AccessCodeSave? {
-        if (!isEnabled) return null
+        if (!isOfferedOnRestore()) return null
         if (cardId == null) {
             Log.error { "Cannot offer to save the restored access code: no card id" }
             return null

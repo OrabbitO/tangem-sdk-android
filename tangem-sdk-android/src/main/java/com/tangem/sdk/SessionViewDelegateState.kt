@@ -32,6 +32,7 @@ sealed class SessionViewDelegateState {
         val callback: CompletionCallback<String>,
         /** Offers the access code saved in the password manager for this card as a suggestion in the field. */
         val savedCodeRequest: PendingGetCredentialRequest? = null,
+        val canResetCode: Boolean = showForgotButton,
     ) : SessionViewDelegateState()
 
     data class PinChangeRequested(

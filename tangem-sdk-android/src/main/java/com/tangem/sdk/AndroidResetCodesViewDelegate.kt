@@ -17,6 +17,8 @@ class AndroidResetCodesViewDelegate(
     private val onAccessCodeRestored: (cardId: String?, accessCode: String) -> Unit = { _, _ -> },
     private val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
     private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
+    private val isResetIntroEnabled: () -> Boolean = { featureToggles.isNewUserCodeUiEnabled },
+    private val onResetFinished: VoidCallback = {},
 ) : ResetCodesViewDelegate {
 
     override var stopSessionCallback: VoidCallback = {}
@@ -37,6 +39,7 @@ class AndroidResetCodesViewDelegate(
     override fun hide(callback: VoidCallback) {
         postUI(msTime = 400) {
             resetCodesDialog?.cancel()
+            onResetFinished()
             callback()
         }
     }
@@ -91,6 +94,7 @@ class AndroidResetCodesViewDelegate(
             context = activity.sdkThemeContext(),
             featureToggles = featureToggles,
             onSupportRequested = onSupportRequested,
+            isIntroEnabled = isResetIntroEnabled,
         ).apply {
             resetCodesDialog = this
 
@@ -99,6 +103,7 @@ class AndroidResetCodesViewDelegate(
             create()
             setOnCancelListener {
                 SecurityModeController.setSecurityMode(dialog = this, value = false)
+                onResetFinished()
                 stopSessionCallback()
             }
         }

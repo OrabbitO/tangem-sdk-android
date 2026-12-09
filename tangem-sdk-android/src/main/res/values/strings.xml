@@ -108,6 +108,8 @@
     <string name="reset_codes_success_body_format">The new code will only apply to your device %s. You can change it on your other devices later in Settings.</string>
     <string name="reset_codes_success_message">Code was reset successfully</string>
     <string name="reset_codes_success_title">New Access Code is set</string>
+    <string name="reset_codes_unavailable_message">You have disabled this option for your device</string>
+    <string name="reset_codes_unavailable_title">Unable to restore the access code</string>
     <string name="sign_multiple_chunks_part">Signing part %1$d of %2$d</string>
     <string name="tangem_never_pregenerate_access_code_alert">Tangem never sells wallets along with the pre‑generated access code.</string>
     <string name="tangem_never_pregenerate_code_alert">If, during the first use of the wallet, you are prompted to enter or change the access code, do not use it — this is a scam. Are you activating it for the first time?</string>
