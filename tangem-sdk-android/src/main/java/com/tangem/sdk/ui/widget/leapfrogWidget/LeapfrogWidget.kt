@@ -2,6 +2,7 @@ package com.tangem.sdk.ui.widget.leapfrogWidget
 
 import android.animation.Animator
 import android.animation.AnimatorSet
+import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -13,9 +14,13 @@ import com.tangem.sdk.extensions.dpToPx
 /**
 [REDACTED_AUTHOR]
  */
+/**
+ * @param isLeapView picks the children of [parentContainer] to animate: the last one is on top
+ */
 class LeapfrogWidget(
     private val parentContainer: FrameLayout,
     private val calculator: PropertyCalculator = PropertyCalculator(),
+    isLeapView: (View) -> Boolean = { it is ImageView },
 ) {
     private val foldAnimationDuration = 300L
     private val leapAnimationDuration = 500L
@@ -27,7 +32,7 @@ class LeapfrogWidget(
     private var leapProgress: Int = 100
     private var leapBackProgress: Int = 100
 
-    private val children = parentContainer.children.filter { it is ImageView }
+    private val children = parentContainer.children.filter(isLeapView)
 
     init {
         calculator.setTranslationConverter { parentContainer.dpToPx(it) }
