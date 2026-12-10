@@ -26,6 +26,7 @@
     <string name="common_continue">Continue</string>
     <string name="common_finish">Finish</string>
     <string name="common_error">Error</string>
+    <string name="common_got_it">Got it</string>
     <string name="common_ok">OK</string>
     <string name="common_retry">Retry</string>
     <string name="common_ring">ring</string>

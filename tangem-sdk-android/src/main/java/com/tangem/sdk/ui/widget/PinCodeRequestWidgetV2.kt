@@ -76,24 +76,14 @@ class PinCodeRequestWidgetV2(
         if (params !is SessionViewDelegateState.PinRequested) return
 
         userCodeType = params.type
-        tvTitle.text = getString(
-            when (params.type) {
-                UserCodeType.AccessCode -> R.string.user_code_request_access_code_title
-                UserCodeType.Passcode -> R.string.user_code_request_passcode_title
-            },
-        )
+        tvTitle.text = mainView.context.userCodeTitle(R.string.pin_enter, params.type)
         tvSubtitle.text = params.cardIdSuffix
             ?.let { suffix ->
                 val formattedSuffix = "$CARD_ID_SUFFIX_PREFIX$suffix"
                 getFormattedString(R.string.user_code_request_subtitle_with_card_format, formattedSuffix)
             }
             ?: getString(R.string.user_code_request_subtitle)
-        tilPinCode.hint = getString(
-            when (params.type) {
-                UserCodeType.AccessCode -> R.string.user_code_request_access_code_label
-                UserCodeType.Passcode -> R.string.pin2
-            },
-        )
+        tilPinCode.hint = getString(params.type.nameResId())
 
         etPinCode.setText("")
         etPinCode.setSavedCodeRequest(params.savedCodeRequest)
@@ -148,7 +138,7 @@ class PinCodeRequestWidgetV2(
         codeResetUnavailableAlert = AlertDialog.Builder(mainView.context)
             .setTitle(R.string.reset_codes_unavailable_title)
             .setMessage(R.string.reset_codes_unavailable_message)
-            .setPositiveButton(R.string.common_ok, null)
+            .setPositiveButton(R.string.common_got_it, null)
             .show()
     }
 
@@ -159,11 +149,6 @@ class PinCodeRequestWidgetV2(
         btnForgotCode.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = if (isError) 0 else mainView.dpToPx(FORGOT_BUTTON_TOP_DP).toInt()
         }
-    }
-
-    private fun UserCodeType.nameResId(): Int = when (this) {
-        UserCodeType.AccessCode -> R.string.pin1
-        UserCodeType.Passcode -> R.string.pin2
     }
 
     private fun UserCodeType.wrongCodeMessage(): String {
