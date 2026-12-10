@@ -21,6 +21,7 @@ import com.tangem.sdk.extensions.hideSoftKeyboard
 import com.tangem.sdk.extensions.localizedDescription
 import com.tangem.sdk.extensions.show
 import com.tangem.sdk.extensions.showSoftKeyboard
+import com.tangem.sdk.isLongEnoughUserCode
 import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.postUI
 import com.tangem.sdk.ui.common.NoAutofillTextInputEditText
@@ -43,6 +44,7 @@ class PinCodeRequestWidgetV2(
     private val btnContinue = mainView.findViewById<Button>(R.id.btnContinue)
     private val btnClose = mainView.findViewById<View>(R.id.btnClose)
     private val btnSupport = mainView.findViewById<View>(R.id.btnSupport)
+    private val svContent = mainView.findViewById<View>(R.id.svContent)
     private val edgeSpacesNote = EdgeSpacesNote(mainView.findViewById(R.id.edgeSpacesNote), keepAccessCodeEdgeSpaces)
 
     private var userCodeType = UserCodeType.AccessCode
@@ -53,10 +55,13 @@ class PinCodeRequestWidgetV2(
 
     init {
         etPinCode.setupImeActionDone { if (btnContinue.isEnabled) btnContinue.performClick() }
-        etPinCode.doAfterTextChanged { text ->
-            btnContinue.isEnabled = !text.isNullOrBlank()
+        etPinCode.doAfterTextChanged {
+            btnContinue.isEnabled = enteredCode().isLongEnoughUserCode()
             if (tilPinCode.error != null) showError(null)
             edgeSpacesNote.hide()
+        }
+        svContent.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) edgeSpacesNote.bringIntoView()
         }
         btnClose.setOnClickListener { onClose?.invoke() }
         btnSupport.setOnClickListener { onSupport?.invoke() }
@@ -96,8 +101,8 @@ class PinCodeRequestWidgetV2(
         postUI(msTime = 1000) { etPinCode.showSoftKeyboard() }
 
         btnContinue.setOnClickListener {
-            val pin = normalizeUserCode(etPinCode.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
-            if (pin.isNotBlank()) submitCode(pin)
+            val pin = enteredCode()
+            if (pin.isLongEnoughUserCode()) submitCode(pin)
         }
         btnForgotCode.show(params.showForgotButton)
         btnForgotCode.setOnClickListener {
@@ -115,6 +120,10 @@ class PinCodeRequestWidgetV2(
         submitCode(code)
     }
 
+    private fun enteredCode(): String {
+        return normalizeUserCode(etPinCode.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
+    }
+
     private fun submitCode(code: String) {
         lastSubmittedCode = code
         submit(CompletionResult.Success(code))
@@ -123,6 +132,7 @@ class PinCodeRequestWidgetV2(
     private fun showWrongCodeHint(params: SessionViewDelegateState.PinRequested) {
         if (params.isFirstAttempt) lastSubmittedCode = null
         edgeSpacesNote.updateForWrongCode(params.type, params.isFirstAttempt, lastSubmittedCode)
+        edgeSpacesNote.bringIntoView()
     }
 
     private fun submit(result: CompletionResult<String>) {

@@ -70,6 +70,7 @@ class PinCodeModificationWidget(
             etPinCode.setPasteEnabled(isPasteEnabled)
             etPinCodeConfirm.setPasteEnabled(isPasteEnabled)
             clearFields()
+            edgeSpacesNote.reset()
             btnSave.isEnabled = false
             setStateByMode()
             postUI(msTime = 1000) { etPinCode.showSoftKeyboard() }
@@ -100,14 +101,15 @@ class PinCodeModificationWidget(
     private fun setupInnerLogic() {
         etPinCode.setErrorStateVisibilityWithDebounce()
         etPinCodeConfirm.setErrorStateVisibilityWithDebounce()
-        etPinCode.doAfterTextChanged { edgeSpacesNote.updateForNewCode(userCodeType, code, confirmation) }
-        etPinCodeConfirm.doAfterTextChanged { edgeSpacesNote.updateForNewCode(userCodeType, code, confirmation) }
+        etPinCode.doAfterTextChanged { edgeSpacesNote.onNewCodeChanged(confirmation) }
+        etPinCodeConfirm.doAfterTextChanged { edgeSpacesNote.onNewCodeChanged(confirmation) }
 
         btnSave.isEnabled = false
         btnSave.setOnClickListener {
             // guards against performClick() calls that bypass the isEnabled check
             // and against taps within the validation debounce window
             if (getInputFieldsState() != CheckCodesState.MATCH) return@setOnClickListener
+            if (!edgeSpacesNote.confirmNewCode(userCodeType, confirmation)) return@setOnClickListener
             mainView.requestFocus()
             mainView.hideSoftKeyboard()
             onSave?.let { onSaveClicked ->

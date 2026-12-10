@@ -108,13 +108,6 @@
 
                 </com.google.android.material.textfield.TextInputLayout>
 
-                <include
-                    android:id="@+id/edgeSpacesNote"
-                    layout="@layout/user_code_edge_spaces_note"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" />
-
                 <TextView
                     android:id="@+id/btnForgotCode"
                     android:layout_width="wrap_content"
@@ -126,6 +119,13 @@
                     android:text="@string/reset_codes_btn_forgot_your_code"
                     android:textAppearance="@style/TextAppearance.Sdk.Subheading.Medium"
                     android:textColor="@color/sdk_color_text_status_info" />
+
+                <include
+                    android:id="@+id/edgeSpacesNote"
+                    layout="@layout/user_code_edge_spaces_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
 
             </LinearLayout>
 
