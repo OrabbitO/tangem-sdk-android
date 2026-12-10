@@ -5,7 +5,6 @@ import android.os.Build
 import com.tangem.*
 import androidx.activity.ComponentActivity
 import androidx.credentials.PendingGetCredentialRequest
-import androidx.lifecycle.lifecycleScope
 import com.tangem.common.CardIdFormatter
 import com.tangem.common.UserCodeType
 import com.tangem.common.card.Card
@@ -19,19 +18,19 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.common.formatCardIdSuffix
 import com.tangem.operations.resetcode.ResetCodesViewDelegate
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent
+import com.tangem.sdk.analytics.UserCodeAnalytics
 import com.tangem.sdk.extensions.sdkThemeContext
 import com.tangem.sdk.nfc.CompositeNfcLocationProvider
 import com.tangem.sdk.nfc.NfcAntennaLocationProvider
 import com.tangem.sdk.nfc.NfcManager
-import com.tangem.sdk.passwordmanager.AccessCodePasswordSaver
-import com.tangem.sdk.passwordmanager.AccessCodeSave
+import com.tangem.sdk.passwordmanager.AccessCodePasswordPrompts
 import com.tangem.sdk.passwordmanager.AccessCodeSaveTracker
 import com.tangem.sdk.ui.AttestationFailedDialog
 import com.tangem.sdk.ui.NfcEnableDialog
 import com.tangem.sdk.ui.NfcSessionDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -44,6 +43,7 @@ class DefaultSessionViewDelegate(
     private val activity: ComponentActivity,
     private val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
     private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
+    onAnalyticsEvent: ((CardSdkAnalyticsEvent) -> Unit)? = null,
 ) : SessionViewDelegate {
 
     var sdkConfig: Config = Config()
@@ -52,6 +52,8 @@ class DefaultSessionViewDelegate(
 
     private val flowVariants = UserCodeFlowVariants(featureToggles)
 
+    private val userCodeAnalytics = UserCodeAnalytics(onAnalyticsEvent)
+
     override val resetCodesViewDelegate: ResetCodesViewDelegate = AndroidResetCodesViewDelegate(
         activity = activity,
         onAccessCodeRestored = { cardId, accessCode -> accessCodeSaveTracker.onAccessCodeRestored(cardId, accessCode) },
@@ -59,7 +61,7 @@ class DefaultSessionViewDelegate(
         onSupportRequested = onSupportRequested,
         isResetIntroEnabled = { flowVariants.isForgotAccessCodeEnabled },
         onResetFinished = flowVariants::onCodeResetFinished,
-    )
+    ).apply { userCodeAnalytics = this@DefaultSessionViewDelegate.userCodeAnalytics }
 
     private var readingDialog: NfcSessionDialog? = null
         set(value) {
@@ -73,7 +75,7 @@ class DefaultSessionViewDelegate(
         isOfferedOnChange = { flowVariants.isAccessCodeScreensEnabled },
         isOfferedOnRestore = { flowVariants.isForgotAccessCodeEnabled },
     )
-    private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity, nfcManager) }
+    private val passwordPrompts = AccessCodePasswordPrompts(activity, nfcManager, userCodeAnalytics)
 
     @Volatile
     private var requestedCardId: String? = null
@@ -119,6 +121,7 @@ class DefaultSessionViewDelegate(
         Log.view { "session stopped" }
         stoppedBySession = true
         flowVariants.onFlowFinished()
+        userCodeAnalytics.onFlowFinished()
         val accessCodeSave = accessCodeSaveTracker.takeOnSessionSucceeded()
         val restoredAccessCodeSave = accessCodeSaveTracker.takeRestoredOnSessionSucceeded()
         // the app resets the format once the session returns, before the dialog is closed and the save is offered
@@ -131,7 +134,7 @@ class DefaultSessionViewDelegate(
         readingDialog?.show(state) {
             onDialogShown()
             onDialogHidden()
-            (accessCodeSave ?: restoredAccessCodeSave)?.let { offerToSaveAccessCode(it, cardIdDisplayFormat) }
+            passwordPrompts.offerToSave(accessCodeSave, restoredAccessCodeSave, cardIdDisplayFormat)
         }
     }
 
@@ -171,6 +174,7 @@ class DefaultSessionViewDelegate(
 
     override fun onError(error: TangemError) {
         flowVariants.onFlowFinished()
+        userCodeAnalytics.onFlowFinished()
         accessCodeSaveTracker.onSessionFailed()
         readingDialog?.show(SessionViewDelegateState.Error(error), ::onDialogShown)
     }
@@ -209,6 +213,10 @@ class DefaultSessionViewDelegate(
         requestedCardId = cardId
     }
 
+    override fun onUserCodeRejected(type: UserCodeType) = userCodeAnalytics.onUserCodeRejected(type)
+
+    override fun onAccessCodeAccepted() = userCodeAnalytics.onAccessCodeAccepted()
+
     override fun showWelcomeBackWarning(callback: CompletionCallback<Unit>) {
         Log.view { "showing welcome back screen" }
         postUI(msTime = 200) {
@@ -246,6 +254,7 @@ class DefaultSessionViewDelegate(
 
     override fun dismiss() {
         flowVariants.onFlowFinished()
+        userCodeAnalytics.onFlowFinished()
         accessCodeSaveTracker.onSessionFailed()
         readingDialog?.dismissInternal()
     }
@@ -297,15 +306,7 @@ class DefaultSessionViewDelegate(
         val isSuggested = type == UserCodeType.AccessCode && isFirstAttempt
         if (!isSuggested || cardId == null || !flowVariants.isAccessCodeScreensEnabled) return null
 
-        val request = accessCodePasswordSaver.savedCodeRequest(cardId, sdkConfig.cardIdDisplayFormat)
-        return PendingGetCredentialRequest(request) { response ->
-            val code = accessCodePasswordSaver.savedCode(response) ?: return@PendingGetCredentialRequest
-            dialog.submitSavedAccessCode(code)
-        }
-    }
-
-    private fun offerToSaveAccessCode(save: AccessCodeSave, cardIdDisplayFormat: CardIdDisplayFormat) {
-        activity.lifecycleScope.launch { accessCodePasswordSaver.offerToSave(activity, save, cardIdDisplayFormat) }
+        return passwordPrompts.savedCodeRequest(cardId, sdkConfig.cardIdDisplayFormat, dialog::submitSavedAccessCode)
     }
 
     private fun onDialogShown() {
@@ -359,6 +360,7 @@ class DefaultSessionViewDelegate(
             onSupportRequested = onSupportRequested,
         )
             .apply {
+                userCodeAnalytics = this@DefaultSessionViewDelegate.userCodeAnalytics
                 setOwnerActivity(activity)
                 dismissWithAnimation = true
                 stoppedBySession = false

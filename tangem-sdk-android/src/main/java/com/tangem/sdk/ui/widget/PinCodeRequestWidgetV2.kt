@@ -34,6 +34,7 @@ class PinCodeRequestWidgetV2(
 
     var onContinue: CompletionCallback<String>? = null
     var onClose: VoidCallback? = null
+    var onForgotTapped: VoidCallback? = null
     var onSupport: VoidCallback? = null
 
     private val tvTitle = mainView.findViewById<TextView>(R.id.tvTitle)
@@ -106,6 +107,7 @@ class PinCodeRequestWidgetV2(
         }
         btnForgotCode.show(params.showForgotButton)
         btnForgotCode.setOnClickListener {
+            onForgotTapped?.invoke()
             if (params.canResetCode) {
                 showError(null)
                 submit(CompletionResult.Failure(TangemSdkError.UserForgotTheCode()))

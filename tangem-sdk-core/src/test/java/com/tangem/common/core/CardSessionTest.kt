@@ -1,16 +1,21 @@
 package com.tangem.common.core
 
 import com.google.common.truth.Truth.assertThat
+import com.tangem.SessionViewDelegate
 import com.tangem.common.CompletionResult
+import com.tangem.common.UserCodeType
 import com.tangem.common.json.JSONRPCConverter
 import com.tangem.common.services.secure.RuntimeAccessDataCache
 import io.mockk.mockk
+import io.mockk.verify
 import org.junit.Test
 
 internal class CardSessionTest {
 
+    private val viewDelegate: SessionViewDelegate = mockk(relaxed = true)
+
     private val session = CardSession(
-        viewDelegate = mockk(relaxed = true),
+        viewDelegate = viewDelegate,
         environment = SessionEnvironment(
             config = Config(),
             secureStorage = mockk(relaxed = true),
@@ -54,6 +59,13 @@ internal class CardSessionTest {
         assertThat(session.state).isEqualTo(CardSession.CardSessionState.Inactive)
         val failure = result as CompletionResult.Failure
         assertThat(failure.error).isInstanceOf(TangemSdkError.UserCancelled::class.java)
+    }
+
+    @Test
+    fun `wrong access code is reported to the view delegate`() {
+        session.handleWrongUserCode(UserCodeType.AccessCode) {}
+
+        verify(exactly = 1) { viewDelegate.onUserCodeRejected(UserCodeType.AccessCode) }
     }
 
     private class PendingPrepareRunnable : CardSessionRunnable<Unit> {

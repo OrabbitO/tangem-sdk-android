@@ -83,6 +83,10 @@ interface SessionViewDelegate {
     /** Called right before [requestUserCode], with [cardId] not formatted for display. */
     fun onUserCodeRequested(type: UserCodeType, cardId: String?) {}
 
+    fun onUserCodeRejected(type: UserCodeType) {}
+
+    fun onAccessCodeAccepted() {}
+
     fun showWelcomeBackWarning(callback: CompletionCallback<Unit>)
 
     /**

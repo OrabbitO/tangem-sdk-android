@@ -657,6 +657,7 @@ class CardSession(
         AuthorizeWithPINTask().run(this) { authorizeResult ->
             when (authorizeResult) {
                 is CompletionResult.Success -> {
+                    viewDelegate.onAccessCodeAccepted()
                     requestCardAccessTokensIfNeeded(callback)
                 }
                 is CompletionResult.Failure -> {
@@ -846,6 +847,7 @@ class CardSession(
     // MARK: - Wrong user code handling
 
     fun handleWrongUserCode(type: UserCodeType, callback: CompletionCallback<Unit>) {
+        viewDelegate.onUserCodeRejected(type)
         pause()
         val isFirstAttempt = isEnterCodeFirstAttempt(type)
         when (type) {

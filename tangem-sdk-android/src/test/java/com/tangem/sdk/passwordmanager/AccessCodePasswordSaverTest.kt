@@ -91,18 +91,27 @@ internal class AccessCodePasswordSaverTest {
     }
 
     @Test
-    fun `declined sheet completes`() = runTest {
-        offerFailingWith(CreateCredentialCancellationException())
+    fun `saved code gives saved`() = runTest {
+        coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } returns mockk()
+
+        assertEquals(AccessCodeSaveResult.Saved, saver.offer(activity, save(ProductType.CARD)))
     }
 
     @Test
-    fun `missing provider completes`() = runTest {
-        offerFailingWith(CreateCredentialNoCreateOptionException())
+    fun `declined sheet gives dismissed`() = runTest {
+        assertEquals(AccessCodeSaveResult.Dismissed, offerFailingWith(CreateCredentialCancellationException()))
     }
 
     @Test
-    fun `provider failure outside the credentials contract completes`() = runTest {
-        offerFailingWith(IllegalStateException("Google services are unavailable"))
+    fun `missing provider gives not shown`() = runTest {
+        assertEquals(AccessCodeSaveResult.NotShown, offerFailingWith(CreateCredentialNoCreateOptionException()))
+    }
+
+    @Test
+    fun `provider failure outside the credentials contract gives not shown`() = runTest {
+        val result = offerFailingWith(IllegalStateException("Google services are unavailable"))
+
+        assertEquals(AccessCodeSaveResult.NotShown, result)
     }
 
     @Test(expected = CancellationException::class)
@@ -146,7 +155,8 @@ internal class AccessCodePasswordSaverTest {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } coAnswers {
             awaitCancellation()
         }
-        val offer = launch { saver.offer(activity, save(ProductType.CARD)) }
+        var result: AccessCodeSaveResult? = null
+        val offer = launch { result = saver.offer(activity, save(ProductType.CARD)) }
         runCurrent()
 
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -155,6 +165,7 @@ internal class AccessCodePasswordSaverTest {
         advanceTimeBy(SHEET_ANSWER_GRACE_MS + 1)
 
         assertTrue(offer.isCompleted)
+        assertEquals(AccessCodeSaveResult.Dismissed, result)
     }
 
     @Test
@@ -167,7 +178,8 @@ internal class AccessCodePasswordSaverTest {
             isAnswered = true
             mockk()
         }
-        val offer = launch { saver.offer(activity, save(ProductType.CARD)) }
+        var result: AccessCodeSaveResult? = null
+        val offer = launch { result = saver.offer(activity, save(ProductType.CARD)) }
         runCurrent()
 
         lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -179,6 +191,7 @@ internal class AccessCodePasswordSaverTest {
 
         assertTrue(offer.isCompleted)
         assertTrue(isAnswered)
+        assertEquals(AccessCodeSaveResult.Saved, result)
     }
 
     @Test
@@ -219,8 +232,9 @@ internal class AccessCodePasswordSaverTest {
     fun `sheet is not shown when a new session starts before the card leaves the phone`() = runTest {
         val saver = AccessCodePasswordSaver(credentialManager, awaitCardRemoved = { false })
 
-        saver.offer(activity, save(ProductType.CARD))
+        val result = saver.offer(activity, save(ProductType.CARD))
 
+        assertEquals(AccessCodeSaveResult.NotShown, result)
         coVerify(exactly = 0) { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) }
     }
 
@@ -244,15 +258,14 @@ internal class AccessCodePasswordSaverTest {
         return (request.captured as CreatePasswordRequest).id
     }
 
-    private suspend fun offerFailingWith(error: Exception) {
+    private suspend fun offerFailingWith(error: Exception): AccessCodeSaveResult {
         coEvery { credentialManager.createCredential(any(), any<CreateCredentialRequest>()) } throws error
 
-        saver.offer(activity, save(ProductType.CARD))
+        return saver.offer(activity, save(ProductType.CARD))
     }
 
-    private suspend fun AccessCodePasswordSaver.offer(activity: Activity, save: AccessCodeSave) {
+    private suspend fun AccessCodePasswordSaver.offer(activity: Activity, save: AccessCodeSave): AccessCodeSaveResult =
         offerToSave(activity, save, CardIdDisplayFormat.Full)
-    }
 
     private fun save(productType: ProductType) = AccessCodeSave(
         cardId = CARD_ID,

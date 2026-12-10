@@ -8,6 +8,7 @@ import com.tangem.common.core.TangemError
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.operations.resetcode.ResetCodesViewDelegate
 import com.tangem.operations.resetcode.ResetCodesViewState
+import com.tangem.sdk.analytics.UserCodeAnalytics
 import com.tangem.sdk.extensions.SecurityModeController
 import com.tangem.sdk.extensions.sdkThemeContext
 import com.tangem.sdk.ui.ResetCodesDialog
@@ -26,6 +27,8 @@ class AndroidResetCodesViewDelegate(
     override val stringsLocator: StringsLocator = AndroidStringLocator(activity)
 
     private var resetCodesDialog: ResetCodesDialog? = null
+
+    internal var userCodeAnalytics: UserCodeAnalytics? = null
 
     override fun setState(state: ResetCodesViewState) {
         postUI {
@@ -98,6 +101,7 @@ class AndroidResetCodesViewDelegate(
             isIntroEnabled = isResetIntroEnabled,
         ).apply {
             resetCodesDialog = this
+            userCodeAnalytics = this@AndroidResetCodesViewDelegate.userCodeAnalytics
 
             setOwnerActivity(activity)
             dismissWithAnimation = true

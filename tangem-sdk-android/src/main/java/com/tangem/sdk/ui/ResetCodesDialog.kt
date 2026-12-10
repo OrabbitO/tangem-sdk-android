@@ -22,6 +22,9 @@ import com.tangem.sdk.ui.widget.AccessCodeChangedWidget
 import com.tangem.sdk.ui.widget.HeaderWidget
 import com.tangem.sdk.ui.widget.PinCodeModificationWidget
 import com.tangem.sdk.ui.widget.PinCodeModificationWidgetV2
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
+import com.tangem.sdk.analytics.UserCodeAnalytics
 import com.tangem.sdk.ui.widget.ResetCodesIntroWidget
 import com.tangem.sdk.ui.widget.ResetCodesWidget
 import com.tangem.sdk.ui.widget.ResetCodesWidgetV2
@@ -42,6 +45,8 @@ class ResetCodesDialog(
     private var pinCodeChangeWidgetV2: PinCodeModificationWidgetV2? = null
     private var resetCodesWidgetV2: ResetCodesWidgetV2? = null
     private var accessCodeChangedWidget: AccessCodeChangedWidget? = null
+
+    internal var userCodeAnalytics: UserCodeAnalytics? = null
 
     init {
         val dialogView =
@@ -184,6 +189,7 @@ class ResetCodesDialog(
             cardId = state.cardId,
             callback = state.callback,
         )
+        reportScreenOpened(state.type, Screen.ResetCodesNewCode)
         setStateAndShow(viewState, pinCodeSetChangeWidget, headerWidget)
         performHapticFeedback()
     }
@@ -216,9 +222,11 @@ class ResetCodesDialog(
         intro.onSupport = { requestSupport(state.type, state.cardId) }
         intro.onContinue = {
             intro.onContinue = null
+            userCodeAnalytics?.onButtonTapped(Button.Continue, Screen.ResetCodesIntro)
             showNewCode(state, changeWidget, answer)
         }
 
+        reportScreenOpened(state.type, Screen.ResetCodesIntro)
         setStateAndShow(state.toPinChangeRequested(), intro)
     }
 
@@ -238,7 +246,12 @@ class ResetCodesDialog(
         }
 
         // the device number isn't shown: the code is changed on the device tapped in the next step
+        reportScreenOpened(state.type, Screen.ResetCodesNewCode)
         setStateAndShow(state.toPinChangeRequested(), widget)
+    }
+
+    private fun reportScreenOpened(type: UserCodeType, screen: Screen) {
+        if (type == UserCodeType.AccessCode) userCodeAnalytics?.onScreenOpened(screen)
     }
 
     private fun close() {
