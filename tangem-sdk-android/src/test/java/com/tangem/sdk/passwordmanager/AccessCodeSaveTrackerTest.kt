@@ -8,7 +8,7 @@ import org.junit.Test
 
 internal class AccessCodeSaveTrackerTest {
 
-    private val tracker = AccessCodeSaveTracker(isEnabled = true)
+    private val tracker = AccessCodeSaveTracker(isOfferedOnChange = { true }, isOfferedOnRestore = { true })
 
     @Test
     fun `access code set in a succeeded session is offered for that card`() {
@@ -98,8 +98,8 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
-    fun `disabled tracker offers nothing`() {
-        val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
+    fun `access code set without the change offer is not offered`() {
+        val disabledTracker = AccessCodeSaveTracker(isOfferedOnChange = { false }, isOfferedOnRestore = { true })
         disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
         disabledTracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
 
@@ -151,8 +151,8 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
-    fun `disabled tracker does not offer a restored access code`() {
-        val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
+    fun `restored access code without the restore offer is not offered`() {
+        val disabledTracker = AccessCodeSaveTracker(isOfferedOnChange = { true }, isOfferedOnRestore = { false })
         disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
         disabledTracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 

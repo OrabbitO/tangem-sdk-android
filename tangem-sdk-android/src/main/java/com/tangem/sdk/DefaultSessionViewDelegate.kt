@@ -15,6 +15,7 @@ import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.Config
 import com.tangem.common.core.ProductType
 import com.tangem.common.core.TangemError
+import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.common.formatCardIdSuffix
 import com.tangem.operations.resetcode.ResetCodesViewDelegate
@@ -48,11 +49,16 @@ class DefaultSessionViewDelegate(
     var sdkConfig: Config = Config()
 
     override val viewVisibility: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    private val flowVariants = UserCodeFlowVariants(featureToggles)
+
     override val resetCodesViewDelegate: ResetCodesViewDelegate = AndroidResetCodesViewDelegate(
         activity = activity,
         onAccessCodeRestored = { cardId, accessCode -> accessCodeSaveTracker.onAccessCodeRestored(cardId, accessCode) },
         featureToggles = featureToggles,
         onSupportRequested = onSupportRequested,
+        isResetIntroEnabled = { flowVariants.isForgotAccessCodeEnabled },
+        onResetFinished = flowVariants::onCodeResetFinished,
     )
 
     private var readingDialog: NfcSessionDialog? = null
@@ -63,7 +69,10 @@ class DefaultSessionViewDelegate(
     private var nfcEnableDialog: NfcEnableDialog? = null
     private var stoppedBySession: Boolean = false
 
-    private val accessCodeSaveTracker = AccessCodeSaveTracker(isEnabled = featureToggles.isNewUserCodeUiEnabled)
+    private val accessCodeSaveTracker = AccessCodeSaveTracker(
+        isOfferedOnChange = { flowVariants.isAccessCodeScreensEnabled },
+        isOfferedOnRestore = { flowVariants.isForgotAccessCodeEnabled },
+    )
     private val accessCodePasswordSaver by lazy { AccessCodePasswordSaver(activity, nfcManager) }
 
     @Volatile
@@ -79,7 +88,7 @@ class DefaultSessionViewDelegate(
         Log.view { "onSessionStarted" }
         accessCodeSaveTracker.onSessionStarted(cardId, productType)
         createAndShowState(
-            state = SessionViewDelegateState.Ready(formatCardId(cardId), productType),
+            state = SessionViewDelegateState.Ready(formatCardId(cardId, sdkConfig.cardIdDisplayFormat), productType),
             enableHowTo = enableHowTo,
             message = message,
             iconScanRes = iconScanRes,
@@ -109,6 +118,7 @@ class DefaultSessionViewDelegate(
     override fun onSessionStopped(message: Message?, onDialogHidden: () -> Unit) {
         Log.view { "session stopped" }
         stoppedBySession = true
+        flowVariants.onFlowFinished()
         val accessCodeSave = accessCodeSaveTracker.takeOnSessionSucceeded()
         val restoredAccessCodeSave = accessCodeSaveTracker.takeRestoredOnSessionSucceeded()
         // the app resets the format once the session returns, before the dialog is closed and the save is offered
@@ -126,6 +136,7 @@ class DefaultSessionViewDelegate(
     }
 
     override fun onCardRead(card: Card) {
+        flowVariants.onCardRead(isRecoveryAllowed = card.userSettings.isUserCodeRecoveryAllowed)
         val isRing = sdkConfig.isRingBatchId?.invoke(card.batchId) ?: return
         accessCodeSaveTracker.onDeviceRead(if (isRing) ProductType.RING else ProductType.CARD)
     }
@@ -159,6 +170,7 @@ class DefaultSessionViewDelegate(
     }
 
     override fun onError(error: TangemError) {
+        flowVariants.onFlowFinished()
         accessCodeSaveTracker.onSessionFailed()
         readingDialog?.show(SessionViewDelegateState.Error(error), ::onDialogShown)
     }
@@ -175,15 +187,17 @@ class DefaultSessionViewDelegate(
             Log.view { "activity lifecycle: ${activity.lifecycle.currentState}" }
             Log.view { "readingDialog: $readingDialog" }
             val dialog = readingDialog ?: createReadingDialog(activity)
+            val forgotButton = flowVariants.forgotButton(type, isCardResettable = showForgotButton)
 
             dialog.show(
                 SessionViewDelegateState.PinRequested(
                     type = type,
                     isFirstAttempt = isFirstAttempt,
-                    showForgotButton = showForgotButton,
+                    showForgotButton = forgotButton != ForgotButton.Hidden,
+                    canResetCode = forgotButton != ForgotButton.Unavailable,
                     cardId = cardId,
                     cardIdSuffix = formatCardIdSuffix(cardId),
-                    callback = callback,
+                    callback = callback.doOnUserForgotTheCode(flowVariants::onCodeResetStarted),
                     savedCodeRequest = savedAccessCodeRequest(type, isFirstAttempt, dialog),
                 ),
                 ::onDialogShown,
@@ -231,6 +245,7 @@ class DefaultSessionViewDelegate(
     }
 
     override fun dismiss() {
+        flowVariants.onFlowFinished()
         accessCodeSaveTracker.onSessionFailed()
         readingDialog?.dismissInternal()
     }
@@ -279,8 +294,8 @@ class DefaultSessionViewDelegate(
     ): PendingGetCredentialRequest? {
         val cardId = requestedCardId
         // after a wrong code the user types it: the saved one has just failed
-        val isSuggested = featureToggles.isNewUserCodeUiEnabled && type == UserCodeType.AccessCode && isFirstAttempt
-        if (!isSuggested || cardId == null) return null
+        val isSuggested = type == UserCodeType.AccessCode && isFirstAttempt
+        if (!isSuggested || cardId == null || !flowVariants.isAccessCodeScreensEnabled) return null
 
         val request = accessCodePasswordSaver.savedCodeRequest(cardId, sdkConfig.cardIdDisplayFormat)
         return PendingGetCredentialRequest(request) { response ->
@@ -360,13 +375,6 @@ class DefaultSessionViewDelegate(
             }
     }
 
-    private fun formatCardId(cardId: String?): String? {
-        cardId ?: return null
-
-        val formatter = CardIdFormatter(sdkConfig.cardIdDisplayFormat)
-        return formatter.getFormattedCardId(cardId)
-    }
-
     private fun formatCardIdSuffix(cardId: String?): String? =
         cardId?.let { formatCardIdSuffix(it, sdkConfig.cardIdDisplayFormat) }
 
@@ -374,3 +382,12 @@ class DefaultSessionViewDelegate(
         private const val DIALOG_NFC_DELAY = 800L
     }
 }
+
+private fun CompletionCallback<String>.doOnUserForgotTheCode(action: () -> Unit): CompletionCallback<String> =
+    { result ->
+        if (result is CompletionResult.Failure && result.error is TangemSdkError.UserForgotTheCode) action()
+        this(result)
+    }
+
+private fun formatCardId(cardId: String?, cardIdDisplayFormat: CardIdDisplayFormat): String? =
+    cardId?.let(CardIdFormatter(cardIdDisplayFormat)::getFormattedCardId)
