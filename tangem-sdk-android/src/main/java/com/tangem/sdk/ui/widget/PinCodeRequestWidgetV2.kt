@@ -44,6 +44,7 @@ class PinCodeRequestWidgetV2(
     private val btnContinue = mainView.findViewById<Button>(R.id.btnContinue)
     private val btnClose = mainView.findViewById<View>(R.id.btnClose)
     private val btnSupport = mainView.findViewById<View>(R.id.btnSupport)
+    private val svContent = mainView.findViewById<View>(R.id.svContent)
     private val edgeSpacesNote = EdgeSpacesNote(mainView.findViewById(R.id.edgeSpacesNote), keepAccessCodeEdgeSpaces)
 
     private var userCodeType = UserCodeType.AccessCode
@@ -58,6 +59,9 @@ class PinCodeRequestWidgetV2(
             btnContinue.isEnabled = enteredCode().isLongEnoughUserCode()
             if (tilPinCode.error != null) showError(null)
             edgeSpacesNote.hide()
+        }
+        svContent.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) edgeSpacesNote.bringIntoView()
         }
         btnClose.setOnClickListener { onClose?.invoke() }
         btnSupport.setOnClickListener { onSupport?.invoke() }
@@ -128,6 +132,7 @@ class PinCodeRequestWidgetV2(
     private fun showWrongCodeHint(params: SessionViewDelegateState.PinRequested) {
         if (params.isFirstAttempt) lastSubmittedCode = null
         edgeSpacesNote.updateForWrongCode(params.type, params.isFirstAttempt, lastSubmittedCode)
+        edgeSpacesNote.bringIntoView()
     }
 
     private fun submit(result: CompletionResult<String>) {
