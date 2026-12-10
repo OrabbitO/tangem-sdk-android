@@ -21,6 +21,7 @@ import com.tangem.sdk.extensions.hideSoftKeyboard
 import com.tangem.sdk.extensions.localizedDescription
 import com.tangem.sdk.extensions.show
 import com.tangem.sdk.extensions.showSoftKeyboard
+import com.tangem.sdk.isLongEnoughUserCode
 import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.postUI
 import com.tangem.sdk.ui.common.NoAutofillTextInputEditText
@@ -53,8 +54,8 @@ class PinCodeRequestWidgetV2(
 
     init {
         etPinCode.setupImeActionDone { if (btnContinue.isEnabled) btnContinue.performClick() }
-        etPinCode.doAfterTextChanged { text ->
-            btnContinue.isEnabled = !text.isNullOrBlank()
+        etPinCode.doAfterTextChanged {
+            btnContinue.isEnabled = enteredCode().isLongEnoughUserCode()
             if (tilPinCode.error != null) showError(null)
             edgeSpacesNote.hide()
         }
@@ -96,8 +97,8 @@ class PinCodeRequestWidgetV2(
         postUI(msTime = 1000) { etPinCode.showSoftKeyboard() }
 
         btnContinue.setOnClickListener {
-            val pin = normalizeUserCode(etPinCode.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
-            if (pin.isNotBlank()) submitCode(pin)
+            val pin = enteredCode()
+            if (pin.isLongEnoughUserCode()) submitCode(pin)
         }
         btnForgotCode.show(params.showForgotButton)
         btnForgotCode.setOnClickListener {
@@ -113,6 +114,10 @@ class PinCodeRequestWidgetV2(
     fun submitSavedCode(code: String) {
         etPinCode.setText(code)
         submitCode(code)
+    }
+
+    private fun enteredCode(): String {
+        return normalizeUserCode(etPinCode.text?.toString().orEmpty(), userCodeType, keepAccessCodeEdgeSpaces)
     }
 
     private fun submitCode(code: String) {
