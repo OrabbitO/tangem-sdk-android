@@ -23,6 +23,14 @@
     </FrameLayout>
 
     <include
+        android:id="@+id/edgeSpacesNote"
+        layout="@layout/user_code_edge_spaces_note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp" />
+
+    <include
         android:id="@+id/warningView"
         layout="@layout/view_warning"
         android:layout_width="match_parent"

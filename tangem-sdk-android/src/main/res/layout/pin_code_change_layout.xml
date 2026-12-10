@@ -46,6 +46,13 @@
 
         </FrameLayout>
 
+        <include
+            android:id="@+id/edgeSpacesNote"
+            layout="@layout/user_code_edge_spaces_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" />
+
     </LinearLayout>
 
     <View

@@ -115,6 +115,8 @@
     <string name="user_code_change_confirm_access_code_label">Confirm Access Code</string>
     <string name="user_code_change_subtitle">Create a new password, then confirm it for this device</string>
     <string name="user_code_change_subtitle_with_card_format">Create a new password, then confirm it for this device %s</string>
+    <string name="user_code_edge_spaces_warning">Your access code starts or ends with a space. Make sure to include it when entering your access code</string>
+    <string name="user_code_edge_spaces_wrong_code_hint">Spaces at the start or end of access codes set before this update weren\'t saved. If your code was set earlier, try entering it without them.</string>
     <string name="user_code_request_access_code_label">Access Code</string>
     <string name="user_code_request_access_code_title">Enter access code</string>
     <string name="user_code_request_passcode_title">Enter passcode</string>
