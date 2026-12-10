@@ -29,9 +29,7 @@ class PinCodeModificationWidgetV2(
     var onSupport: VoidCallback? = null
 
     private val btnSupport = mainView.findViewById<View>(R.id.btnSupport)
-    private val tvTitle = mainView.findViewById<TextView>(R.id.tvTitle)
     private val tvSubtitle = mainView.findViewById<TextView>(R.id.tvSubtitle)
-    private val tilPinCode = mainView.findViewById<TextInputLayout>(R.id.tilPinCode)
     private val tilPinCodeConfirm = mainView.findViewById<TextInputLayout>(R.id.tilPinCodeConfirm)
     private val etPinCode = mainView.findViewById<TextInputEditText>(R.id.etPinCode)
     private val etPinCodeConfirm = mainView.findViewById<TextInputEditText>(R.id.etPinCodeConfirm)
@@ -74,9 +72,6 @@ class PinCodeModificationWidgetV2(
         val isPasteEnabled = !keepAccessCodeEdgeSpaces || params.type != UserCodeType.AccessCode
         etPinCode.setPasteEnabled(isPasteEnabled)
         etPinCodeConfirm.setPasteEnabled(isPasteEnabled)
-        tvTitle.text = mainView.context.userCodeTitle(R.string.pin_change_new_code_format, params.type)
-        tilPinCode.hint = getString(params.type.nameResId())
-        tilPinCodeConfirm.hint = mainView.context.userCodeTitle(R.string.pin_set_code_confirm_format, params.type)
         tvSubtitle.text = params.cardIdSuffix
             ?.let { suffix ->
                 getFormattedString(R.string.user_code_change_subtitle_with_card_format, "$CARD_ID_SUFFIX_PREFIX$suffix")
@@ -106,7 +101,7 @@ class PinCodeModificationWidgetV2(
         val message = when (state) {
             CodesState.TOO_SHORT -> getFormattedString(
                 R.string.error_pin_too_short_format,
-                getString(userCodeType.nameResId()),
+                getString(R.string.pin1),
                 PIN_CODE_MIN_LENGTH,
             )
             CodesState.NOT_MATCH -> getString(R.string.pin_confirm_error_format)

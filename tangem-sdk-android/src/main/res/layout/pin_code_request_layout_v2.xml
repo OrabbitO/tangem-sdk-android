@@ -70,7 +70,7 @@
                     android:layout_height="wrap_content"
                     android:textAppearance="@style/TextAppearance.Sdk.Heading.Small"
                     android:textColor="@color/sdk_color_text_primary"
-                    tools:text="@string/pin_enter" />
+                    tools:text="@string/user_code_request_access_code_title" />
 
                 <TextView
                     android:id="@+id/tvSubtitle"

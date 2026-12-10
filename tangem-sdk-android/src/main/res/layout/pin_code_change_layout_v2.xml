@@ -67,7 +67,7 @@
                     android:id="@+id/tvTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    tools:text="@string/pin_change_new_code_format"
+                    android:text="@string/user_code_change_access_code_title"
                     android:textAppearance="@style/TextAppearance.Sdk.Heading.Small"
                     android:textColor="@color/sdk_color_text_primary" />
 
@@ -86,7 +86,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="24dp"
-                    tools:hint="@string/pin1">
+                    android:hint="@string/user_code_request_access_code_label">
 
                     <com.tangem.sdk.ui.common.NoAutofillTextInputEditText
                         android:id="@+id/etPinCode"
@@ -103,7 +103,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    tools:hint="@string/pin_set_code_confirm_format">
+                    android:hint="@string/user_code_change_confirm_access_code_label">
 
                     <com.tangem.sdk.ui.common.NoAutofillTextInputEditText
                         android:id="@+id/etPinCodeConfirm"
