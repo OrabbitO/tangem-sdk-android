@@ -54,11 +54,7 @@ class DefaultSessionViewDelegate(
 
     override val resetCodesViewDelegate: ResetCodesViewDelegate = AndroidResetCodesViewDelegate(
         activity = activity,
-        onAccessCodeRestored = { cardId, accessCode ->
-            accessCodeSaveTracker.onAccessCodeRestored(cardId, accessCode)?.let { save ->
-                offerToSaveAccessCode(save, sdkConfig.cardIdDisplayFormat)
-            }
-        },
+        onAccessCodeRestored = { cardId, accessCode -> accessCodeSaveTracker.onAccessCodeRestored(cardId, accessCode) },
         featureToggles = featureToggles,
         onSupportRequested = onSupportRequested,
         isResetIntroEnabled = { flowVariants.isForgotAccessCodeEnabled },
@@ -124,6 +120,7 @@ class DefaultSessionViewDelegate(
         stoppedBySession = true
         flowVariants.onFlowFinished()
         val accessCodeSave = accessCodeSaveTracker.takeOnSessionSucceeded()
+        val restoredAccessCodeSave = accessCodeSaveTracker.takeRestoredOnSessionSucceeded()
         // the app resets the format once the session returns, before the dialog is closed and the save is offered
         val cardIdDisplayFormat = sdkConfig.cardIdDisplayFormat
         val state = if (accessCodeSave != null) {
@@ -134,7 +131,7 @@ class DefaultSessionViewDelegate(
         readingDialog?.show(state) {
             onDialogShown()
             onDialogHidden()
-            accessCodeSave?.let { offerToSaveAccessCode(it, cardIdDisplayFormat) }
+            (accessCodeSave ?: restoredAccessCodeSave)?.let { offerToSaveAccessCode(it, cardIdDisplayFormat) }
         }
     }
 

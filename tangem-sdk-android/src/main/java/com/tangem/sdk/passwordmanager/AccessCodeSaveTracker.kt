@@ -30,6 +30,9 @@ internal class AccessCodeSaveTracker(
     @Volatile
     private var accessCode: String? = null
 
+    @Volatile
+    private var restoredSave: AccessCodeSave? = null
+
     // a command may ask for the new code while preparing, before the session starts, so the code is kept here
     fun onSessionStarted(cardId: String?, productType: ProductType) {
         this.cardId = cardId
@@ -46,15 +49,23 @@ internal class AccessCodeSaveTracker(
 
     fun onSessionFailed() {
         accessCode = null
+        restoredSave = null
     }
 
-    fun onAccessCodeRestored(cardId: String?, accessCode: String): AccessCodeSave? {
-        if (!isOfferedOnRestore()) return null
+    // offered once the session that asked for the code ends: it goes on with the card while the code is restored
+    fun onAccessCodeRestored(cardId: String?, accessCode: String) {
+        if (!isOfferedOnRestore()) return
         if (cardId == null) {
             Log.error { "Cannot offer to save the restored access code: no card id" }
-            return null
+            return
         }
-        return AccessCodeSave(cardId = cardId, productType = productType, accessCode = accessCode)
+        restoredSave = AccessCodeSave(cardId = cardId, productType = productType, accessCode = accessCode)
+    }
+
+    fun takeRestoredOnSessionSucceeded(): AccessCodeSave? {
+        val save = restoredSave
+        restoredSave = null
+        return save
     }
 
     fun takeOnSessionSucceeded(): AccessCodeSave? {
