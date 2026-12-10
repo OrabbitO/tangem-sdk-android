@@ -10,4 +10,4 @@ internal fun normalizeUserCode(code: String, type: UserCodeType, keepAccessCodeE
 
 internal fun String.hasEdgeSpaces(): Boolean = isNotEmpty() && (first().isWhitespace() || last().isWhitespace())
 
-internal fun String.isLongEnoughUserCode(): Boolean = length >= USER_CODE_MIN_LENGTH
+internal fun String.isLongEnoughUserCode(): Boolean = isNotBlank() && length >= USER_CODE_MIN_LENGTH

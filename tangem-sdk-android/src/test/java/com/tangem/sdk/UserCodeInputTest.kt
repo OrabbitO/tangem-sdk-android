@@ -63,4 +63,10 @@ class UserCodeInputTest {
         val code = normalizeUserCode(" 123", UserCodeType.AccessCode, keepAccessCodeEdgeSpaces = true)
         assertTrue(code.isLongEnoughUserCode())
     }
+
+    @Test
+    fun `code of spaces only is not long enough`() {
+        val code = normalizeUserCode("    ", UserCodeType.AccessCode, keepAccessCodeEdgeSpaces = true)
+        assertFalse(code.isLongEnoughUserCode())
+    }
 }
