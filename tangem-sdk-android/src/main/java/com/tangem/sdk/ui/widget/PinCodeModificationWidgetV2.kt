@@ -53,6 +53,7 @@ class PinCodeModificationWidgetV2(
         btnContinue.setOnClickListener {
             // guards against performClick() calls that bypass the isEnabled check
             if (validate() != CodesState.MATCH) return@setOnClickListener
+            if (!edgeSpacesNote.confirmNewCode(userCodeType, confirmation)) return@setOnClickListener
             mainView.requestFocus()
             mainView.hideSoftKeyboard()
             val code = confirmation
@@ -79,12 +80,13 @@ class PinCodeModificationWidgetV2(
         etPinCode.setText("")
         etPinCodeConfirm.setText("")
         showError(CodesState.UNDEFINED)
+        edgeSpacesNote.reset()
         etPinCode.requestFocus()
         postUI(msTime = 1000) { etPinCode.showSoftKeyboard() }
     }
 
     private fun onCodesChanged() {
-        edgeSpacesNote.updateForNewCode(userCodeType, code, confirmation)
+        edgeSpacesNote.onNewCodeChanged(confirmation)
         val state = validate()
         btnContinue.isEnabled = state == CodesState.MATCH
         mainView.removeCallbacks(showValidationError)
