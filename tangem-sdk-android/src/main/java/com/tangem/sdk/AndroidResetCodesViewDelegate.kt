@@ -34,9 +34,10 @@ class AndroidResetCodesViewDelegate(
         }
     }
 
+    // not cancel(): it would stop the session with UserCancelled before the callback passes the result
     override fun hide(callback: VoidCallback) {
-        postUI(msTime = 400) {
-            resetCodesDialog?.cancel()
+        postUI(msTime = HIDE_DELAY_MS) {
+            resetCodesDialog?.dismissInternal()
             callback()
         }
     }
@@ -49,7 +50,7 @@ class AndroidResetCodesViewDelegate(
                 setPositiveButton(R.string.common_ok) { _, _ ->
                 }
                 setOnDismissListener {
-                    hide {}
+                    postUI(msTime = HIDE_DELAY_MS) { resetCodesDialog?.cancel() }
                 }
             }.create().show()
         }
@@ -97,10 +98,16 @@ class AndroidResetCodesViewDelegate(
             setOwnerActivity(activity)
             dismissWithAnimation = true
             create()
-            setOnCancelListener {
+            // a reused dialog keeps the layout of the previous restore, e.g. a sheet that is no longer expanded
+            setOnDismissListener {
                 SecurityModeController.setSecurityMode(dialog = this, value = false)
-                stopSessionCallback()
+                if (resetCodesDialog === this) resetCodesDialog = null
             }
+            setOnCancelListener { stopSessionCallback() }
         }
+    }
+
+    private companion object {
+        const val HIDE_DELAY_MS = 400L
     }
 }

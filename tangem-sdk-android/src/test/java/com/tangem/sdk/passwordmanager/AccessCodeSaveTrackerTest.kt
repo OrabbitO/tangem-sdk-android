@@ -107,16 +107,17 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
-    fun `restored access code is offered with the product type of the session that wrote it`() {
+    fun `restored access code is offered when the session that asked for it ends`() {
         tracker.onSessionStarted(CARD_ID, ProductType.RING)
+        tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 
-        val save = tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+        val save = tracker.takeRestoredOnSessionSucceeded()
 
         assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE), save)
     }
 
     @Test
-    fun `restored access code is not offered again when the session ends`() {
+    fun `restored access code is not shown as a changed one`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 
@@ -124,18 +125,38 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
+    fun `restored access code is offered only once`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+        tracker.takeRestoredOnSessionSucceeded()
+
+        assertNull(tracker.takeRestoredOnSessionSucceeded())
+    }
+
+    @Test
+    fun `restored access code is not offered after a failed session`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+        tracker.onSessionFailed()
+
+        assertNull(tracker.takeRestoredOnSessionSucceeded())
+    }
+
+    @Test
     fun `restored access code without a card id is not offered`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onAccessCodeRestored(cardId = null, accessCode = ACCESS_CODE)
 
-        assertNull(tracker.onAccessCodeRestored(cardId = null, accessCode = ACCESS_CODE))
+        assertNull(tracker.takeRestoredOnSessionSucceeded())
     }
 
     @Test
     fun `disabled tracker does not offer a restored access code`() {
         val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
         disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        disabledTracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 
-        assertNull(disabledTracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE))
+        assertNull(disabledTracker.takeRestoredOnSessionSucceeded())
     }
 
     private companion object {
