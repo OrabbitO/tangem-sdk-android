@@ -61,6 +61,8 @@ class DefaultSessionViewDelegate(
         onSupportRequested = onSupportRequested,
         isResetIntroEnabled = { flowVariants.isForgotAccessCodeEnabled },
         onResetFinished = flowVariants::onCodeResetFinished,
+        isCodeResetUnavailable = flowVariants::isCodeResetUnavailable,
+        onResetStepChanged = flowVariants::onCodeResetStepChanged,
     ).apply { userCodeAnalytics = this@DefaultSessionViewDelegate.userCodeAnalytics }
 
     private var readingDialog: NfcSessionDialog? = null
@@ -182,7 +184,11 @@ class DefaultSessionViewDelegate(
         accessCodeSaveTracker.takeRestoredOnSessionFailed()?.let { save ->
             pendingDialogClose.set { passwordPrompts.offerToSave(null, save, sdkConfig.cardIdDisplayFormat) }
         }
-        readingDialog?.show(SessionViewDelegateState.Error(error), ::onDialogShown)
+        if (flowVariants.isCodeResetUnavailable(error)) {
+            readingDialog?.dismissInternal()
+        } else {
+            readingDialog?.show(SessionViewDelegateState.Error(error), ::onDialogShown)
+        }
     }
 
     override fun requestUserCode(
@@ -207,7 +213,7 @@ class DefaultSessionViewDelegate(
                     canResetCode = forgotButton != ForgotButton.Unavailable,
                     cardId = cardId,
                     cardIdSuffix = formatCardIdSuffix(cardId),
-                    callback = callback.doOnUserForgotTheCode(flowVariants::onCodeResetStarted),
+                    callback = callback.doOnUserForgotTheCode { flowVariants.onCodeResetStarted(type) },
                     savedCodeRequest = savedAccessCodeRequest(type, isFirstAttempt, dialog),
                 ),
                 ::onDialogShown,
