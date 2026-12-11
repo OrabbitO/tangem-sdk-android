@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
  * Default implementation of [SessionViewDelegate].
  * If no customisation is required, this is the preferred way to use Tangem SDK.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class DefaultSessionViewDelegate(
     private val nfcManager: NfcManager,
     private val activity: ComponentActivity,
@@ -79,6 +79,8 @@ class DefaultSessionViewDelegate(
 
     @Volatile
     private var requestedCardId: String? = null
+
+    private val pendingDialogClose = PendingDialogClose()
 
     override suspend fun onSessionStarted(
         cardId: String?,
@@ -131,11 +133,12 @@ class DefaultSessionViewDelegate(
         } else {
             SessionViewDelegateState.Success(message)
         }
-        readingDialog?.show(state) {
+        val finish = pendingDialogClose.set {
             onDialogShown()
             onDialogHidden()
             passwordPrompts.offerToSave(accessCodeSave, restoredAccessCodeSave, cardIdDisplayFormat)
         }
+        readingDialog?.show(state, finish)
     }
 
     override fun onCardRead(card: Card) {
@@ -257,6 +260,7 @@ class DefaultSessionViewDelegate(
         userCodeAnalytics.onFlowFinished()
         accessCodeSaveTracker.onSessionFailed()
         readingDialog?.dismissInternal()
+        pendingDialogClose.run()
     }
 
     override fun setConfig(config: Config) {
@@ -370,6 +374,7 @@ class DefaultSessionViewDelegate(
                 }
                 setOnDismissListener {
                     readingDialog = null
+                    pendingDialogClose.run()
                 }
             }
             .also {
