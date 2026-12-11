@@ -178,7 +178,10 @@ class DefaultSessionViewDelegate(
     override fun onError(error: TangemError) {
         flowVariants.onFlowFinished()
         userCodeAnalytics.onFlowFinished()
-        accessCodeSaveTracker.onSessionFailed()
+        // offered once the error is closed, not on top of it
+        accessCodeSaveTracker.takeRestoredOnSessionFailed()?.let { save ->
+            pendingDialogClose.set { passwordPrompts.offerToSave(null, save, sdkConfig.cardIdDisplayFormat) }
+        }
         readingDialog?.show(SessionViewDelegateState.Error(error), ::onDialogShown)
     }
 
@@ -258,9 +261,10 @@ class DefaultSessionViewDelegate(
     override fun dismiss() {
         flowVariants.onFlowFinished()
         userCodeAnalytics.onFlowFinished()
-        accessCodeSaveTracker.onSessionFailed()
+        val restoredSave = accessCodeSaveTracker.takeRestoredOnSessionFailed()
         readingDialog?.dismissInternal()
         pendingDialogClose.run()
+        passwordPrompts.offerToSave(null, restoredSave, sdkConfig.cardIdDisplayFormat)
     }
 
     override fun setConfig(config: Config) {

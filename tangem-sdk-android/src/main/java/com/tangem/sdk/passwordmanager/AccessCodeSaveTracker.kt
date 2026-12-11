@@ -47,9 +47,10 @@ internal class AccessCodeSaveTracker(
         if (type == UserCodeType.AccessCode && isOfferedOnChange()) accessCode = code
     }
 
-    fun onSessionFailed() {
+    // the restored code is already on the card, so it is offered however the session that asked for it ends
+    fun takeRestoredOnSessionFailed(): AccessCodeSave? {
         accessCode = null
-        restoredSave = null
+        return takeRestoredOnSessionSucceeded()
     }
 
     // offered once the session that asked for the code ends: it goes on with the card while the code is restored

@@ -35,7 +35,7 @@ internal class AccessCodeSaveTrackerTest {
     fun `device read in the previous session does not name the code of the next one`() {
         tracker.onSessionStarted(CARD_ID, ProductType.ANY)
         tracker.onDeviceRead(ProductType.RING)
-        tracker.onSessionFailed()
+        tracker.takeRestoredOnSessionFailed()
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
 
@@ -57,7 +57,7 @@ internal class AccessCodeSaveTrackerTest {
     fun `failed session offers nothing`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
-        tracker.onSessionFailed()
+        tracker.takeRestoredOnSessionFailed()
 
         assertNull(tracker.takeOnSessionSucceeded())
     }
@@ -75,7 +75,7 @@ internal class AccessCodeSaveTrackerTest {
     @Test
     fun `code of a failed session is not offered after the next session`() {
         tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
-        tracker.onSessionFailed()
+        tracker.takeRestoredOnSessionFailed()
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
 
         assertNull(tracker.takeOnSessionSucceeded())
@@ -134,11 +134,14 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
-    fun `restored access code is not offered after a failed session`() {
+    fun `restored access code is offered when the session that asked for it fails`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
-        tracker.onSessionFailed()
 
+        val save = tracker.takeRestoredOnSessionFailed()
+
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.CARD, ACCESS_CODE), save)
+        assertNull(tracker.takeRestoredOnSessionFailed())
         assertNull(tracker.takeRestoredOnSessionSucceeded())
     }
 
