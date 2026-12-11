@@ -1,6 +1,5 @@
 package com.tangem.sdk
 
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -13,10 +12,8 @@ internal class PendingDialogClose {
 
     /** Returns [action] made to run only once, whether the user closes the dialog or [run] is called. */
     fun set(action: () -> Unit): () -> Unit {
-        val isDone = AtomicBoolean(false)
-        val once = { if (!isDone.getAndSet(true)) action() }
-        pending.set(once)
-        return once
+        pending.set(action)
+        return { if (pending.compareAndSet(action, null)) action() }
     }
 
     fun run() {
