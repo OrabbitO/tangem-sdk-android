@@ -194,6 +194,7 @@ class NfcSessionDialog(
     fun show(state: SessionViewDelegateState, onDialogShowed: () -> Unit) {
         postUI {
             if (ownerActivity?.isFinishing == true) return@postUI
+            if (isHiddenByCardEvent(state)) return@postUI
             if (!this.isShowing) {
                 show()
             }
@@ -204,6 +205,15 @@ class NfcSessionDialog(
 
             currentState = state
         }
+    }
+
+    // the card stays in the NFC field after the code is written: its events must not replace the success screen
+    private fun isHiddenByCardEvent(state: SessionViewDelegateState): Boolean {
+        if (currentState !is SessionViewDelegateState.AccessCodeChanged) return false
+        return state is SessionViewDelegateState.TagConnected ||
+            state is SessionViewDelegateState.TagLost ||
+            state is SessionViewDelegateState.WrongCard ||
+            state is SessionViewDelegateState.Ready
     }
 
     private fun setSecurityModelIfPinCode(state: SessionViewDelegateState) {

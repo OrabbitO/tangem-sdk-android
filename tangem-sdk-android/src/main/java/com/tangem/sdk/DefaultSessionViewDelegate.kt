@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
  * Default implementation of [SessionViewDelegate].
  * If no customisation is required, this is the preferred way to use Tangem SDK.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class DefaultSessionViewDelegate(
     private val nfcManager: NfcManager,
     private val activity: ComponentActivity,
@@ -81,6 +81,8 @@ class DefaultSessionViewDelegate(
 
     @Volatile
     private var requestedCardId: String? = null
+
+    private val pendingDialogClose = PendingDialogClose()
 
     override suspend fun onSessionStarted(
         cardId: String?,
@@ -133,11 +135,12 @@ class DefaultSessionViewDelegate(
         } else {
             SessionViewDelegateState.Success(message)
         }
-        readingDialog?.show(state) {
+        val finish = pendingDialogClose.set {
             onDialogShown()
             onDialogHidden()
             passwordPrompts.offerToSave(accessCodeSave, restoredAccessCodeSave, cardIdDisplayFormat)
         }
+        readingDialog?.show(state, finish)
     }
 
     override fun onCardRead(card: Card) {
@@ -177,7 +180,10 @@ class DefaultSessionViewDelegate(
     override fun onError(error: TangemError) {
         flowVariants.onFlowFinished()
         userCodeAnalytics.onFlowFinished()
-        accessCodeSaveTracker.onSessionFailed()
+        // offered once the error is closed, not on top of it
+        accessCodeSaveTracker.takeRestoredOnSessionFailed()?.let { save ->
+            pendingDialogClose.set { passwordPrompts.offerToSave(null, save, sdkConfig.cardIdDisplayFormat) }
+        }
         if (flowVariants.isCodeResetUnavailable(error)) {
             readingDialog?.dismissInternal()
         } else {
@@ -261,8 +267,10 @@ class DefaultSessionViewDelegate(
     override fun dismiss() {
         flowVariants.onFlowFinished()
         userCodeAnalytics.onFlowFinished()
-        accessCodeSaveTracker.onSessionFailed()
+        val restoredSave = accessCodeSaveTracker.takeRestoredOnSessionFailed()
         readingDialog?.dismissInternal()
+        pendingDialogClose.run()
+        passwordPrompts.offerToSave(null, restoredSave, sdkConfig.cardIdDisplayFormat)
     }
 
     override fun setConfig(config: Config) {
@@ -376,6 +384,7 @@ class DefaultSessionViewDelegate(
                 }
                 setOnDismissListener {
                     readingDialog = null
+                    pendingDialogClose.run()
                 }
             }
             .also {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
+import android.view.autofill.AutofillManager
 import android.view.autofill.AutofillValue
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -34,10 +35,13 @@ class NoAutofillTextInputEditText @JvmOverloads constructor(
 
     private var isSavedCodeSuggested = false
 
+    private var hasJoinedAutofillSession = false
+
     fun setSavedCodeRequest(request: PendingGetCredentialRequest?) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
 
         isSavedCodeSuggested = request != null
+        if (isSavedCodeSuggested) hasJoinedAutofillSession = true
         pendingGetCredentialRequest = request
         importantForAutofill = if (isSavedCodeSuggested) IMPORTANT_FOR_AUTOFILL_YES else IMPORTANT_FOR_AUTOFILL_NO
         if (isSavedCodeSuggested) setAutofillHints(View.AUTOFILL_HINT_PASSWORD) else setAutofillHints(null)
@@ -48,6 +52,16 @@ class NoAutofillTextInputEditText @JvmOverloads constructor(
 
     override fun autofill(value: AutofillValue) {
         if (isSavedCodeSuggested) super.autofill(value)
+    }
+
+    // every new field adds a partition to the activity's autofill session, which Android caps at 10 and keeps for
+    // as long as the activity lives: the suggestions stop after 10 access code screens unless the session ends here
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (!hasJoinedAutofillSession || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        hasJoinedAutofillSession = false
+        // not commit(): it would show the autofill service's own save prompt next to the Credential Manager one
+        context.getSystemService(AutofillManager::class.java)?.cancel()
     }
 
     // the field is the only place the flag survives: `imeOptions` gets assigned wholesale elsewhere

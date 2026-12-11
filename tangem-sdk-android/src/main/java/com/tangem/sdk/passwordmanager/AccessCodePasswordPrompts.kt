@@ -2,11 +2,13 @@ package com.tangem.sdk.passwordmanager
 
 import androidx.activity.ComponentActivity
 import androidx.credentials.PendingGetCredentialRequest
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordTrigger
 import com.tangem.sdk.analytics.UserCodeAnalytics
 import com.tangem.sdk.nfc.NfcManager
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal class AccessCodePasswordPrompts(
@@ -39,6 +41,8 @@ internal class AccessCodePasswordPrompts(
         trigger: SavePasswordTrigger,
     ) {
         activity.lifecycleScope.launch {
+            // the session may end because the app went to the background: the sheet waits for the user to come back
+            activity.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
             val result = saver.offerToSave(activity, save, cardIdDisplayFormat)
             userCodeAnalytics.onSavePasswordAnswered(trigger, result)
         }
