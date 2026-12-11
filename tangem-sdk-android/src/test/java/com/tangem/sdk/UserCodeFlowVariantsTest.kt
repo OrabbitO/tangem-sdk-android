@@ -1,6 +1,8 @@
 package com.tangem.sdk
 
 import com.tangem.common.UserCodeType
+import com.tangem.common.core.TangemSdkError
+import com.tangem.operations.resetcode.ResetPinService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +68,7 @@ internal class UserCodeFlowVariantsTest {
     fun `reset sub-session keeps the variant of the flow it started from`() {
         val variants = createVariants()
         variants.isForgotAccessCodeEnabled
-        variants.onCodeResetStarted()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
         isForgotAccessCodeTreatment = false
 
         variants.onFlowFinished()
@@ -78,7 +80,7 @@ internal class UserCodeFlowVariantsTest {
     fun `flow finished after the reset reads the variant again`() {
         val variants = createVariants()
         variants.isForgotAccessCodeEnabled
-        variants.onCodeResetStarted()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
         variants.onCodeResetFinished()
         isForgotAccessCodeTreatment = false
 
@@ -106,10 +108,53 @@ internal class UserCodeFlowVariantsTest {
     }
 
     @Test
-    fun `forgot button is hidden when the card cannot reset the code or is not read yet`() {
+    fun `GIVEN access code screens control WHEN card cannot reset the code or is not read yet THEN forgot hidden`() {
+        // Arrange
+        isAccessCodeScreensTreatment = false
         val variants = createVariants()
 
-        assertEquals(ForgotButton.Hidden, variants.forgotButton(UserCodeType.AccessCode, isCardResettable = false))
+        // Act
+        val button = variants.forgotButton(UserCodeType.AccessCode, isCardResettable = false)
+
+        // Assert
+        assertEquals(ForgotButton.Hidden, button)
+    }
+
+    @Test
+    fun `GIVEN access code screens treatment WHEN card not read yet THEN forgot starts the reset`() {
+        // Arrange
+        val variants = createVariants()
+
+        // Act
+        val button = variants.forgotButton(UserCodeType.AccessCode, isCardResettable = false)
+
+        // Assert
+        assertEquals(ForgotButton.Reset, button)
+    }
+
+    @Test
+    fun `GIVEN access code screens treatment WHEN read card cannot reset the code THEN forgot shows unavailable`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCardRead(isRecoveryAllowed = true)
+
+        // Act
+        val button = variants.forgotButton(UserCodeType.AccessCode, isCardResettable = false)
+
+        // Assert
+        assertEquals(ForgotButton.Unavailable, button)
+    }
+
+    @Test
+    fun `GIVEN access code screens treatment WHEN passcode requested before a tap THEN forgot hidden`() {
+        // Arrange
+        val variants = createVariants()
+
+        // Act
+        val button = variants.forgotButton(UserCodeType.Passcode, isCardResettable = false)
+
+        // Assert
+        assertEquals(ForgotButton.Hidden, button)
     }
 
     @Test
@@ -121,13 +166,15 @@ internal class UserCodeFlowVariantsTest {
     }
 
     @Test
-    fun `forgot button does not depend on the experiment variants`() {
+    fun `GIVEN access code requested WHEN forgot button chosen THEN only the access code screens variant is read`() {
+        // Arrange
         val variants = createVariants()
-        variants.onCardRead(isRecoveryAllowed = false)
 
+        // Act
         variants.forgotButton(UserCodeType.AccessCode, isCardResettable = true)
 
-        assertEquals(0, accessCodeScreensReads)
+        // Assert
+        assertEquals(1, accessCodeScreensReads)
         assertEquals(0, forgotAccessCodeReads)
     }
 
@@ -161,7 +208,7 @@ internal class UserCodeFlowVariantsTest {
     fun `reset sub-session keeps the read card of the flow it started from`() {
         val variants = createVariants()
         variants.onCardRead(isRecoveryAllowed = false)
-        variants.onCodeResetStarted()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
 
         variants.onFlowFinished()
 
@@ -172,11 +219,149 @@ internal class UserCodeFlowVariantsTest {
     fun `cards read during the reset do not replace the card of the flow`() {
         val variants = createVariants()
         variants.onCardRead(isRecoveryAllowed = true)
-        variants.onCodeResetStarted()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
 
         variants.onCardRead(isRecoveryAllowed = false)
         variants.onCodeResetFinished()
 
         assertEquals(ForgotButton.Reset, variants.forgotButton(UserCodeType.AccessCode, isCardResettable = true))
+    }
+
+    @Test
+    fun `GIVEN access code reset in treatment WHEN card cannot be reset THEN reset is unavailable`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+        variants.onCodeResetStepChanged(ResetPinService.State.NeedScanResetCard)
+        val errors = listOf(
+            TangemSdkError.NoActiveBackup(),
+            TangemSdkError.UserCodeRecoveryDisabled(),
+            TangemSdkError.NotSupportedFirmwareVersion(),
+        )
+
+        // Act
+        val results = errors.map(variants::isCodeResetUnavailable)
+
+        // Assert
+        assertEquals(listOf(true, true, true), results)
+    }
+
+    @Test
+    fun `GIVEN access code reset in treatment WHEN other error THEN reset is not unavailable`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+        variants.onCodeResetStepChanged(ResetPinService.State.NeedScanResetCard)
+
+        // Act
+        val result = variants.isCodeResetUnavailable(TangemSdkError.TagLost())
+
+        // Assert
+        assertFalse(result)
+    }
+
+    @Test
+    fun `GIVEN no reset in progress WHEN card cannot be reset THEN reset is not unavailable`() {
+        // Arrange
+        val variants = createVariants()
+
+        // Act
+        val result = variants.isCodeResetUnavailable(TangemSdkError.NoActiveBackup())
+
+        // Assert
+        assertFalse(result)
+    }
+
+    @Test
+    fun `GIVEN access code screens control WHEN reset fails as unavailable THEN regular error kept`() {
+        // Arrange
+        isAccessCodeScreensTreatment = false
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+        variants.onCodeResetStepChanged(ResetPinService.State.NeedScanResetCard)
+
+        // Act
+        val result = variants.isCodeResetUnavailable(TangemSdkError.NoActiveBackup())
+
+        // Assert
+        assertFalse(result)
+    }
+
+    @Test
+    fun `GIVEN passcode reset WHEN card cannot be reset THEN regular error kept`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.Passcode)
+        variants.onCodeResetStepChanged(ResetPinService.State.NeedScanResetCard)
+
+        // Act
+        val result = variants.isCodeResetUnavailable(TangemSdkError.NoActiveBackup())
+
+        // Assert
+        assertFalse(result)
+    }
+
+    @Test
+    fun `GIVEN reset finished WHEN card cannot be reset THEN reset is not unavailable`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+        variants.onCodeResetStepChanged(ResetPinService.State.NeedScanResetCard)
+        variants.onCodeResetFinished()
+
+        // Act
+        val result = variants.isCodeResetUnavailable(TangemSdkError.NoActiveBackup())
+
+        // Assert
+        assertFalse(result)
+    }
+
+    @Test
+    fun `GIVEN access code reset in treatment WHEN card cannot be reset after the first tap THEN regular error kept`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+        val steps = listOf(
+            ResetPinService.State.NeedScanConfirmationCard,
+            ResetPinService.State.NeedWriteResetCard,
+        )
+
+        // Act
+        val results = steps.map { step ->
+            variants.onCodeResetStepChanged(step)
+            variants.isCodeResetUnavailable(TangemSdkError.UserCodeRecoveryDisabled())
+        }
+
+        // Assert
+        assertEquals(listOf(false, false), results)
+    }
+
+    @Test
+    fun `GIVEN access code reset in treatment WHEN no step shown yet THEN reset is not unavailable`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+
+        // Act
+        val result = variants.isCodeResetUnavailable(TangemSdkError.NoActiveBackup())
+
+        // Assert
+        assertFalse(result)
+    }
+
+    @Test
+    fun `GIVEN previous reset reached a later step WHEN new reset started THEN step is forgotten`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+        variants.onCodeResetStepChanged(ResetPinService.State.NeedScanResetCard)
+        variants.onCodeResetFinished()
+        variants.onCodeResetStarted(UserCodeType.AccessCode)
+
+        // Act
+        val result = variants.isCodeResetUnavailable(TangemSdkError.NoActiveBackup())
+
+        // Assert
+        assertFalse(result)
     }
 }

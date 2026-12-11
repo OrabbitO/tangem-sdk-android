@@ -1,6 +1,9 @@
 package com.tangem.sdk.analytics
 
 import com.tangem.common.UserCodeType
+import com.tangem.common.core.TangemError
+import com.tangem.common.core.TangemSdkError
+import com.tangem.operations.resetcode.ResetPinService
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.InputMethod
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordTrigger
@@ -14,6 +17,8 @@ internal class UserCodeAnalytics(
 ) {
 
     private val attempts = AccessCodeAttemptTracker()
+
+    private var isResetCodesCanceled = false
 
     fun onScreenOpened(screen: Screen) {
         if (screen == Screen.EnterAccessCode && attempts.hasRejectedAttempts) return
@@ -36,7 +41,24 @@ internal class UserCodeAnalytics(
 
     fun onResetCodesStarted() {
         attempts.reset()
+        isResetCodesCanceled = false
         send(CardSdkAnalyticsEvent.ResetCodesStarted)
+    }
+
+    fun onResetCodesCanceled(screen: Screen) {
+        if (isResetCodesCanceled) return
+        isResetCodesCanceled = true
+        send(CardSdkAnalyticsEvent.ResetCodesCanceled(screen))
+    }
+
+    fun onResetCodesScanFailed(state: ResetPinService.State, error: TangemError) = runOnMain {
+        state.toResetCodesScanScreen()?.let { screen ->
+            if (error is TangemSdkError.UserCancelled) {
+                onResetCodesCanceled(screen)
+            } else {
+                send(CardSdkAnalyticsEvent.ResetCodesScanFailed(screen, error.code))
+            }
+        }
     }
 
     fun onSavePasswordAnswered(trigger: SavePasswordTrigger, result: AccessCodeSaveResult) {
@@ -60,4 +82,11 @@ internal class UserCodeAnalytics(
     private fun send(event: CardSdkAnalyticsEvent) {
         onEvent?.invoke(event)
     }
+}
+
+internal fun ResetPinService.State.toResetCodesScanScreen(): Screen? = when (this) {
+    ResetPinService.State.NeedScanResetCard -> Screen.ResetCodesScanTarget
+    ResetPinService.State.NeedScanConfirmationCard -> Screen.ResetCodesScanBackup
+    ResetPinService.State.NeedWriteResetCard -> Screen.ResetCodesScanTargetAgain
+    ResetPinService.State.NeedCode, ResetPinService.State.Finished -> null
 }

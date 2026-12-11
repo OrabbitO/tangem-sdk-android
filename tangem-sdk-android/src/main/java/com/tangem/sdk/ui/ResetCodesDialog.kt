@@ -25,6 +25,7 @@ import com.tangem.sdk.ui.widget.PinCodeModificationWidgetV2
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
 import com.tangem.sdk.analytics.UserCodeAnalytics
+import com.tangem.sdk.analytics.toResetCodesScanScreen
 import com.tangem.sdk.ui.widget.ResetCodesIntroWidget
 import com.tangem.sdk.ui.widget.ResetCodesWidget
 import com.tangem.sdk.ui.widget.ResetCodesWidgetV2
@@ -47,6 +48,8 @@ class ResetCodesDialog(
     private var accessCodeChangedWidget: AccessCodeChangedWidget? = null
 
     internal var userCodeAnalytics: UserCodeAnalytics? = null
+
+    private var shownScreen: Screen? = null
 
     init {
         val dialogView =
@@ -110,6 +113,16 @@ class ResetCodesDialog(
         return view
     }
 
+    override fun cancel() {
+        shownScreen?.let { userCodeAnalytics?.onResetCodesCanceled(it) }
+        super.cancel()
+    }
+
+    fun cancelWithoutAnalytics() {
+        shownScreen = null
+        cancel()
+    }
+
     fun showState(state: ResetCodesViewState) {
         if (ownerActivity == null || ownerActivity?.isFinishing == true) return
         if (!this.isShowing) this.show()
@@ -123,6 +136,7 @@ class ResetCodesDialog(
 
     /** Shows that the access code is restored, if the new screens are on; returns `false` otherwise. */
     fun showRestored(type: UserCodeType, cardIdSuffix: String?, onFinish: VoidCallback): Boolean {
+        shownScreen = null
         val widget = accessCodeChangedWidget?.takeIf { type == UserCodeType.AccessCode } ?: return false
         if (ownerActivity == null || ownerActivity?.isFinishing == true) return true
         if (!this.isShowing) this.show()
@@ -133,10 +147,13 @@ class ResetCodesDialog(
         setCancelable(false)
         widget.onFinish = {
             widget.onFinish = null
+            shownScreen = null
+            userCodeAnalytics?.onButtonTapped(Button.Finish, Screen.ResetCodesCodeChanged)
             // a non-cancelable bottom sheet can't be hidden, so the delegate couldn't close it
             setCancelable(true)
             onFinish()
         }
+        reportScreenOpened(type, Screen.ResetCodesCodeChanged)
         setStateAndShow(SessionViewDelegateState.AccessCodeChanged(cardIdSuffix), widget)
         performHapticFeedback()
         return true
@@ -251,7 +268,13 @@ class ResetCodesDialog(
     }
 
     private fun reportScreenOpened(type: UserCodeType, screen: Screen) {
-        if (type == UserCodeType.AccessCode) userCodeAnalytics?.onScreenOpened(screen)
+        if (type != UserCodeType.AccessCode || screen == shownScreen) return
+        shownScreen = screen
+        userCodeAnalytics?.onScreenOpened(screen)
+    }
+
+    private fun reportScanScreenOpened(state: ResetCodesViewState.ResetCodes) {
+        state.state.toResetCodesScanScreen()?.let { reportScreenOpened(state.type, it) }
     }
 
     private fun close() {
@@ -260,6 +283,7 @@ class ResetCodesDialog(
     }
 
     private fun requestSupport(type: UserCodeType, cardId: String?) {
+        shownScreen = null
         close()
         onSupportRequested?.invoke(CardSdkSupportRequest.ResetUserCode(type, cardId))
     }
@@ -287,6 +311,7 @@ class ResetCodesDialog(
             callback = state.callback,
             cardIdSuffix = state.cardIdSuffix,
         )
+        reportScanScreenOpened(state)
         setStateAndShow(viewState, widget)
     }
 
@@ -301,6 +326,7 @@ class ResetCodesDialog(
             cardId = state.cardId,
             callback = state.callback,
         )
+        reportScanScreenOpened(state)
         setStateAndShow(viewState, resetCodesWidget, headerWidget)
     }
 

@@ -7,7 +7,10 @@ import com.tangem.common.UserCodeType
 import com.tangem.common.core.TangemError
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.operations.resetcode.ResetCodesViewDelegate
+import com.tangem.operations.resetcode.ResetPinService
 import com.tangem.operations.resetcode.ResetCodesViewState
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
 import com.tangem.sdk.analytics.UserCodeAnalytics
 import com.tangem.sdk.extensions.SecurityModeController
 import com.tangem.sdk.extensions.sdkThemeContext
@@ -20,6 +23,8 @@ class AndroidResetCodesViewDelegate(
     private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
     private val isResetIntroEnabled: () -> Boolean = { featureToggles.isNewUserCodeUiEnabled },
     private val onResetFinished: VoidCallback = {},
+    private val isCodeResetUnavailable: (TangemError) -> Boolean = { false },
+    private val onResetStepChanged: (ResetPinService.State) -> Unit = {},
 ) : ResetCodesViewDelegate {
 
     override var stopSessionCallback: VoidCallback = {}
@@ -31,6 +36,7 @@ class AndroidResetCodesViewDelegate(
     internal var userCodeAnalytics: UserCodeAnalytics? = null
 
     override fun setState(state: ResetCodesViewState) {
+        if (state is ResetCodesViewState.ResetCodes) onResetStepChanged(state.state)
         postUI {
             val dialog = resetCodesDialog ?: createResetCodesDialog()
 
@@ -56,7 +62,7 @@ class AndroidResetCodesViewDelegate(
                 setPositiveButton(R.string.common_ok) { _, _ ->
                 }
                 setOnDismissListener {
-                    postUI(msTime = HIDE_DELAY_MS) { resetCodesDialog?.cancel() }
+                    postUI(msTime = HIDE_DELAY_MS) { resetCodesDialog?.cancelWithoutAnalytics() }
                 }
             }.create().show()
         }
@@ -85,7 +91,33 @@ class AndroidResetCodesViewDelegate(
     ) {
         postUI {
             val isShown = resetCodesDialog?.showRestored(type, cardIdSuffix, onFinish) ?: false
-            if (!isShown) showAlert(title = title, message = message, onContinue = onFinish)
+            if (!isShown) showRestoredAlert(type = type, title = title, message = message, onFinish = onFinish)
+        }
+    }
+
+    override fun onScanFailed(type: UserCodeType, state: ResetPinService.State, error: TangemError) {
+        if (type != UserCodeType.AccessCode) return
+        userCodeAnalytics?.onResetCodesScanFailed(state, error)
+        if (isCodeResetUnavailable(error)) showCodeResetUnavailable()
+    }
+
+    private fun showRestoredAlert(type: UserCodeType, title: String, message: String, onFinish: VoidCallback) {
+        val analytics = userCodeAnalytics?.takeIf { type == UserCodeType.AccessCode }
+        analytics?.onScreenOpened(Screen.ResetCodesCodeChanged)
+        showAlert(title = title, message = message) {
+            analytics?.onButtonTapped(Button.Finish, Screen.ResetCodesCodeChanged)
+            onFinish()
+        }
+    }
+
+    private fun showCodeResetUnavailable() {
+        postUI {
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.reset_codes_unavailable_title)
+                .setMessage(R.string.reset_codes_unavailable_message)
+                .setPositiveButton(R.string.common_got_it, null)
+                .setOnDismissListener { resetCodesDialog?.cancelWithoutAnalytics() }
+                .show()
         }
     }
 
@@ -109,7 +141,10 @@ class AndroidResetCodesViewDelegate(
             // a reused dialog keeps the layout of the previous restore, e.g. a sheet that is no longer expanded
             setOnDismissListener {
                 SecurityModeController.setSecurityMode(dialog = this, value = false)
-                if (resetCodesDialog === this) resetCodesDialog = null
+                if (resetCodesDialog === this) {
+                    resetCodesDialog = null
+                    onResetFinished()
+                }
             }
             setOnCancelListener {
                 onResetFinished()

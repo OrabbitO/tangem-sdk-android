@@ -1,12 +1,16 @@
 package com.tangem.sdk.analytics
 
 import com.tangem.common.UserCodeType
+import com.tangem.common.core.TangemSdkError
+import com.tangem.operations.resetcode.ResetPinService
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.AccessCodeAccepted
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.AccessCodeRejected
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.AccessCodeSubmitted
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ButtonTapped
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.InputMethod
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetCodesCanceled
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetCodesScanFailed
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetCodesStarted
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordRequested
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordTrigger
@@ -192,6 +196,87 @@ internal class UserCodeAnalyticsTest {
     fun `GIVEN save prompt WHEN not shown THEN nothing sent`() {
         // Act
         analytics.onSavePasswordAnswered(SavePasswordTrigger.Change, AccessCodeSaveResult.NotShown)
+
+        // Assert
+        assertEquals(emptyList<CardSdkAnalyticsEvent>(), events)
+    }
+
+    @Test
+    fun `GIVEN each reset step WHEN tap fails THEN failure sent on its screen with the error code`() {
+        // Act
+        analytics.onResetCodesScanFailed(ResetPinService.State.NeedScanResetCard, TangemSdkError.TagLost())
+        analytics.onResetCodesScanFailed(ResetPinService.State.NeedScanConfirmationCard, TangemSdkError.TagLost())
+        analytics.onResetCodesScanFailed(ResetPinService.State.NeedWriteResetCard, TangemSdkError.TagLost())
+
+        // Assert
+        assertEquals(
+            listOf(
+                ResetCodesScanFailed(Screen.ResetCodesScanTarget, errorCode = 10001),
+                ResetCodesScanFailed(Screen.ResetCodesScanBackup, errorCode = 10001),
+                ResetCodesScanFailed(Screen.ResetCodesScanTargetAgain, errorCode = 10001),
+            ),
+            events,
+        )
+    }
+
+    @Test
+    fun `GIVEN reset step WHEN NFC sheet closed THEN flow canceled on its screen`() {
+        // Act
+        analytics.onResetCodesScanFailed(ResetPinService.State.NeedScanConfirmationCard, TangemSdkError.UserCancelled())
+
+        // Assert
+        assertEquals(listOf(ResetCodesCanceled(Screen.ResetCodesScanBackup)), events)
+    }
+
+    @Test
+    fun `GIVEN no tap step WHEN failure reported THEN nothing sent`() {
+        // Act
+        analytics.onResetCodesScanFailed(ResetPinService.State.NeedCode, TangemSdkError.TagLost())
+        analytics.onResetCodesScanFailed(ResetPinService.State.Finished, TangemSdkError.TagLost())
+
+        // Assert
+        assertEquals(emptyList<CardSdkAnalyticsEvent>(), events)
+    }
+
+    @Test
+    fun `GIVEN NFC sheet closed WHEN reset screen closed after it THEN flow canceled sent once`() {
+        // Arrange
+        analytics.onResetCodesStarted()
+        events.clear()
+
+        // Act
+        analytics.onResetCodesScanFailed(ResetPinService.State.NeedScanResetCard, TangemSdkError.UserCancelled())
+        analytics.onResetCodesCanceled(Screen.ResetCodesScanTarget)
+
+        // Assert
+        assertEquals(listOf(ResetCodesCanceled(Screen.ResetCodesScanTarget)), events)
+    }
+
+    @Test
+    fun `GIVEN reset canceled WHEN new reset started and canceled THEN flow canceled sent again`() {
+        // Arrange
+        analytics.onResetCodesStarted()
+        analytics.onResetCodesCanceled(Screen.ResetCodesIntro)
+        events.clear()
+
+        // Act
+        analytics.onResetCodesStarted()
+        analytics.onResetCodesCanceled(Screen.ResetCodesNewCode)
+
+        // Assert
+        assertEquals(listOf(ResetCodesStarted, ResetCodesCanceled(Screen.ResetCodesNewCode)), events)
+    }
+
+    @Test
+    fun `GIVEN reset canceled WHEN session of the step finishes THEN flow canceled not sent again`() {
+        // Arrange
+        analytics.onResetCodesStarted()
+        analytics.onResetCodesCanceled(Screen.ResetCodesScanTarget)
+        events.clear()
+
+        // Act
+        analytics.onFlowFinished()
+        analytics.onResetCodesCanceled(Screen.ResetCodesScanTarget)
 
         // Assert
         assertEquals(emptyList<CardSdkAnalyticsEvent>(), events)

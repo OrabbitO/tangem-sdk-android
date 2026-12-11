@@ -16,6 +16,10 @@ sealed interface CardSdkAnalyticsEvent {
 
     data object ResetCodesStarted : CardSdkAnalyticsEvent
 
+    data class ResetCodesScanFailed(val screen: Screen, val errorCode: Int) : CardSdkAnalyticsEvent
+
+    data class ResetCodesCanceled(val screen: Screen) : CardSdkAnalyticsEvent
+
     data class SavePasswordRequested(
         val trigger: SavePasswordTrigger,
         val result: AccessCodeSaveResult,
@@ -27,6 +31,10 @@ sealed interface CardSdkAnalyticsEvent {
         ChangeAccessCodeNewCode,
         ResetCodesIntro,
         ResetCodesNewCode,
+        ResetCodesScanTarget,
+        ResetCodesScanBackup,
+        ResetCodesScanTargetAgain,
+        ResetCodesCodeChanged,
     }
 
     enum class Button {
@@ -35,6 +43,7 @@ sealed interface CardSdkAnalyticsEvent {
         Close,
         ActivatedEarlier,
         NewWallet,
+        Finish,
     }
 
     enum class InputMethod {

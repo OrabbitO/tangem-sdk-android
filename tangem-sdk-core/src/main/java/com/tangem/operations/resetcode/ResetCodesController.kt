@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.plus
@@ -70,6 +71,13 @@ class ResetCodesController(
                         )
                     }
                 }
+            }
+            .launchIn(scope)
+
+        resetService.errorAsFlow
+            .filterNotNull()
+            .onEach { error ->
+                codeType?.let { viewDelegate.onScanFailed(type = it, state = resetService.currentState, error = error) }
             }
             .launchIn(scope)
     }
@@ -149,6 +157,8 @@ interface ResetCodesViewDelegate {
 
     /** Called once the restored [code] has been written to the card with [cardId], before [showRestored]. */
     fun onUserCodeRestored(type: UserCodeType, cardId: String?, code: String) {}
+
+    fun onScanFailed(type: UserCodeType, state: ResetPinService.State, error: TangemError) {}
 }
 
 sealed class ResetCodesViewState {
