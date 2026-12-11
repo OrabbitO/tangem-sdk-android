@@ -148,7 +148,7 @@ class PinCodeRequestWidgetV2(
         codeResetUnavailableAlert = AlertDialog.Builder(mainView.context)
             .setTitle(R.string.reset_codes_unavailable_title)
             .setMessage(R.string.reset_codes_unavailable_message)
-            .setPositiveButton(R.string.common_ok, null)
+            .setPositiveButton(R.string.common_got_it, null)
             .show()
     }
 
