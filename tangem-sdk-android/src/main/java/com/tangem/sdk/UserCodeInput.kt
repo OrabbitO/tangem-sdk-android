@@ -2,15 +2,14 @@ package com.tangem.sdk
 
 import com.tangem.common.UserCodeType
 
-internal const val USER_CODE_MIN_LENGTH = 4
-
 internal fun normalizeUserCode(code: String, type: UserCodeType, keepAccessCodeEdgeSpaces: Boolean): String {
     return if (type == UserCodeType.AccessCode && keepAccessCodeEdgeSpaces) code else code.trim()
 }
 
 internal fun String.hasEdgeSpaces(): Boolean = isNotEmpty() && (first().isWhitespace() || last().isWhitespace())
 
-internal fun String.isLongEnoughUserCode(): Boolean = isNotBlank() && length >= USER_CODE_MIN_LENGTH
+// the minimum length applies only when a code is created or changed: a card may hold a shorter one
+internal fun String.isSubmittableUserCode(): Boolean = isNotBlank()
 
 /**
  * A new access code with edge spaces is held back once with a warning. Tapping Continue again with the same code lets it
