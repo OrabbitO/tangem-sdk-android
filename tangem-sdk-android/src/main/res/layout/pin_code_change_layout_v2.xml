@@ -99,7 +99,7 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/tilPinCodeConfirm"
-                    style="@style/Widget.Sdk.TextInputLayout.UserCode.ExpandedHint"
+                    style="@style/Widget.Sdk.TextInputLayout.UserCode"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"

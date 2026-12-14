@@ -168,11 +168,6 @@
         <item name="errorTextColor">@color/sdk_color_text_status_error</item>
     </style>
 
-    <style name="Widget.Sdk.TextInputLayout.UserCode.ExpandedHint">
-        <item name="expandedHintEnabled">true</item>
-        <item name="hintAnimationEnabled">true</item>
-    </style>
-
     <style name="Widget.Sdk.TextInputEditText.UserCode" parent="">
         <item name="android:autofillHints">none</item>
         <item name="android:importantForAutofill">no</item>
