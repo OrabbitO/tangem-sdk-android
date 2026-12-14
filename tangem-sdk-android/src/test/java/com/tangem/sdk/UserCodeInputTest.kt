@@ -41,32 +41,19 @@ class UserCodeInputTest {
     }
 
     @Test
-    fun `code of 4 characters is long enough`() {
-        assertTrue("1234".isLongEnoughUserCode())
-        assertTrue("12345".isLongEnoughUserCode())
+    fun `code of any length can be submitted`() {
+        assertTrue("1".isSubmittableUserCode())
+        assertTrue("12345".isSubmittableUserCode())
     }
 
     @Test
-    fun `code shorter than 4 characters is not long enough`() {
-        assertFalse("".isLongEnoughUserCode())
-        assertFalse("123".isLongEnoughUserCode())
+    fun `empty code cannot be submitted`() {
+        assertFalse("".isSubmittableUserCode())
     }
 
     @Test
-    fun `trimmed edge spaces do not count towards the length`() {
-        val code = normalizeUserCode(" 123 ", UserCodeType.AccessCode, keepAccessCodeEdgeSpaces = false)
-        assertFalse(code.isLongEnoughUserCode())
-    }
-
-    @Test
-    fun `kept edge spaces count towards the length`() {
-        val code = normalizeUserCode(" 123", UserCodeType.AccessCode, keepAccessCodeEdgeSpaces = true)
-        assertTrue(code.isLongEnoughUserCode())
-    }
-
-    @Test
-    fun `code of spaces only is not long enough`() {
+    fun `code of spaces only cannot be submitted`() {
         val code = normalizeUserCode("    ", UserCodeType.AccessCode, keepAccessCodeEdgeSpaces = true)
-        assertFalse(code.isLongEnoughUserCode())
+        assertFalse(code.isSubmittableUserCode())
     }
 }
