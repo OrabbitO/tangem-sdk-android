@@ -3,10 +3,13 @@ package com.tangem.common.core
 import com.google.common.truth.Truth.assertThat
 import com.tangem.SessionViewDelegate
 import com.tangem.common.CompletionResult
+import com.tangem.common.UserCode
 import com.tangem.common.UserCodeType
+import com.tangem.common.cardIdSuffixOfFormatted
 import com.tangem.common.json.JSONRPCConverter
 import com.tangem.common.services.secure.RuntimeAccessDataCache
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import org.junit.Test
 
@@ -14,21 +17,7 @@ internal class CardSessionTest {
 
     private val viewDelegate: SessionViewDelegate = mockk(relaxed = true)
 
-    private val session = CardSession(
-        viewDelegate = viewDelegate,
-        environment = SessionEnvironment(
-            config = Config(),
-            secureStorage = mockk(relaxed = true),
-            tangemApiService = mockk(),
-        ),
-        userCodeRepository = null,
-        preflightReadFilter = null,
-        cardAccessTokensRepository = null,
-        reader = mockk(relaxed = true),
-        jsonRpcConverter = JSONRPCConverter(),
-        secureStorage = mockk(relaxed = true),
-        runtimeAccessDataCache = RuntimeAccessDataCache(),
-    )
+    private val session = createSession()
 
     @Test
     fun `session is preparing while the runnable prepare is pending`() {
@@ -67,6 +56,45 @@ internal class CardSessionTest {
 
         verify(exactly = 1) { viewDelegate.onUserCodeRejected(UserCodeType.AccessCode) }
     }
+
+    @Test
+    fun `GIVEN twin card with last luhn 4 format WHEN passcode requested THEN subtitle suffix is 4 digits before luhn`() {
+        // Arrange
+        val twinSession = createSession(
+            cardId = "CB61000000009015",
+            config = Config(cardIdDisplayFormat = CardIdDisplayFormat.LastLuhn(numbers = 4)),
+        )
+        twinSession.environment.passcode = UserCode(UserCodeType.Passcode, null as ByteArray?)
+        val cardIdSlot = slot<String>()
+
+        // Act
+        twinSession.requestUserCodeIfNeeded(
+            type = UserCodeType.Passcode,
+            isFirstAttempt = true,
+            showWelcomeBackWarning = false,
+        ) {}
+
+        // Assert
+        verify { viewDelegate.requestUserCode(UserCodeType.Passcode, true, any(), capture(cardIdSlot), any()) }
+        assertThat(cardIdSuffixOfFormatted(cardIdSlot.captured)).isEqualTo("0901")
+    }
+
+    private fun createSession(cardId: String? = null, config: Config = Config()) = CardSession(
+        cardId = cardId,
+        viewDelegate = viewDelegate,
+        environment = SessionEnvironment(
+            config = config,
+            secureStorage = mockk(relaxed = true),
+            tangemApiService = mockk(),
+        ),
+        userCodeRepository = null,
+        preflightReadFilter = null,
+        cardAccessTokensRepository = null,
+        reader = mockk(relaxed = true),
+        jsonRpcConverter = JSONRPCConverter(),
+        secureStorage = mockk(relaxed = true),
+        runtimeAccessDataCache = RuntimeAccessDataCache(),
+    )
 
     private class PendingPrepareRunnable : CardSessionRunnable<Unit> {
 

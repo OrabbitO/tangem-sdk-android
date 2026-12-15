@@ -13,3 +13,6 @@ fun formatCardIdSuffix(cardId: String, format: CardIdDisplayFormat): String? {
     }
     return CardIdFormatter(suffixFormat).getFormattedCardId(cardId)
 }
+
+fun cardIdSuffixOfFormatted(formattedCardId: String): String =
+    formattedCardId.filterNot(Char::isWhitespace).takeLast(CARD_ID_SUFFIX_LENGTH)

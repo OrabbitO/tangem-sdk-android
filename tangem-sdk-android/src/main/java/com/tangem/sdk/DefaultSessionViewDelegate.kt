@@ -16,6 +16,7 @@ import com.tangem.common.core.ProductType
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
 import com.tangem.common.extensions.VoidCallback
+import com.tangem.common.cardIdSuffixOfFormatted
 import com.tangem.common.formatCardIdSuffix
 import com.tangem.operations.resetcode.ResetCodesViewDelegate
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent
@@ -212,7 +213,7 @@ class DefaultSessionViewDelegate(
                     showForgotButton = forgotButton != ForgotButton.Hidden,
                     canResetCode = forgotButton != ForgotButton.Unavailable,
                     cardId = cardId,
-                    cardIdSuffix = formatCardIdSuffix(cardId),
+                    cardIdSuffix = cardId?.let(::cardIdSuffixOfFormatted),
                     callback = callback.doOnUserForgotTheCode { flowVariants.onCodeResetStarted(type) },
                     savedCodeRequest = savedAccessCodeRequest(type, isFirstAttempt, dialog),
                 ),
@@ -253,7 +254,7 @@ class DefaultSessionViewDelegate(
         val state = SessionViewDelegateState.PinChangeRequested(
             type = type,
             cardId = cardId,
-            cardIdSuffix = formatCardIdSuffix(cardId),
+            cardIdSuffix = cardId?.let(::cardIdSuffixOfFormatted),
             callback = trackingCallback,
         )
         dialog.show(state, ::onDialogShown)
