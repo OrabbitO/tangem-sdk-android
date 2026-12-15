@@ -147,7 +147,8 @@ class NfcSessionDialog(
         if (featureToggles.isNewUserCodeUiEnabled) roundBottomSheetTopCorners()
         hideKeyboardWithoutTextField(view)
 
-        behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+        behavior.skipCollapsed = true
+        behavior.state = BottomSheetBehavior.STATE_EXPANDED
     }
 
     // The system shows the keyboard back when the window gets the focus again, e.g. after the saved access code is
