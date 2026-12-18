@@ -108,7 +108,7 @@ class PinCodeRequestWidgetV2(
         btnForgotCode.show(params.showForgotButton)
         btnForgotCode.setOnClickListener {
             onForgotTapped?.invoke()
-            if (params.canResetCode) {
+            if (params.resetUnavailableReason == null) {
                 showError(null)
                 submit(CompletionResult.Failure(TangemSdkError.UserForgotTheCode()))
             } else {

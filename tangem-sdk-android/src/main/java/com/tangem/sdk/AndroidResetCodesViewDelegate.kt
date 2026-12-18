@@ -10,6 +10,7 @@ import com.tangem.operations.resetcode.ResetCodesViewDelegate
 import com.tangem.operations.resetcode.ResetPinService
 import com.tangem.operations.resetcode.ResetCodesViewState
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
 import com.tangem.sdk.analytics.UserCodeAnalytics
 import com.tangem.sdk.extensions.SecurityModeController
@@ -23,7 +24,7 @@ class AndroidResetCodesViewDelegate(
     private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
     private val isResetIntroEnabled: () -> Boolean = { featureToggles.isNewUserCodeUiEnabled },
     private val onResetFinished: VoidCallback = {},
-    private val isCodeResetUnavailable: (TangemError) -> Boolean = { false },
+    private val resetUnavailableReason: (TangemError) -> ResetUnavailableReason? = { null },
     private val onResetStepChanged: (ResetPinService.State) -> Unit = {},
 ) : ResetCodesViewDelegate {
 
@@ -98,7 +99,10 @@ class AndroidResetCodesViewDelegate(
     override fun onScanFailed(type: UserCodeType, state: ResetPinService.State, error: TangemError) {
         if (type != UserCodeType.AccessCode) return
         userCodeAnalytics?.onResetCodesScanFailed(state, error)
-        if (isCodeResetUnavailable(error)) showCodeResetUnavailable()
+        resetUnavailableReason(error)?.let { reason ->
+            userCodeAnalytics?.onResetCodesUnavailable(reason)
+            showCodeResetUnavailable()
+        }
     }
 
     private fun showRestoredAlert(type: UserCodeType, title: String, message: String, onFinish: VoidCallback) {

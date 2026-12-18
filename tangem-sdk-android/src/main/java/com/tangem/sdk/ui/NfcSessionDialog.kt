@@ -341,7 +341,10 @@ class NfcSessionDialog(
                 if (!isClosedForSupport) reportEnterCodeClosed(state)
                 state.callback(CompletionResult.Failure(TangemSdkError.UserCancelled()))
             }
-            widget.onForgotTapped = { reportForgotTapped(state) }
+            widget.onForgotTapped = {
+                reportForgotTapped(state)
+                state.resetUnavailableReason?.let { reason -> userCodeAnalytics?.onResetCodesUnavailable(reason) }
+            }
             widget.onContinue = {
                 reportEnterCodeResult(state, it)
                 enableBottomSheetAnimation()

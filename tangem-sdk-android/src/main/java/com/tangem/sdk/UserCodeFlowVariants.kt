@@ -4,8 +4,13 @@ import com.tangem.common.UserCodeType
 import com.tangem.common.core.TangemError
 import com.tangem.common.core.TangemSdkError
 import com.tangem.operations.resetcode.ResetPinService
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 
-internal enum class ForgotButton { Hidden, Reset, Unavailable }
+internal sealed interface ForgotButton {
+    data object Hidden : ForgotButton
+    data object Reset : ForgotButton
+    data class Unavailable(val reason: ResetUnavailableReason) : ForgotButton
+}
 
 internal class UserCodeFlowVariants(private val featureToggles: CardSdkFeatureToggles) {
 
@@ -42,14 +47,18 @@ internal class UserCodeFlowVariants(private val featureToggles: CardSdkFeatureTo
         type == UserCodeType.AccessCode && isAccessCodeScreensEnabled -> alwaysShownForgotButton(isCardResettable)
         !isCardResettable -> ForgotButton.Hidden
         type == UserCodeType.AccessCode && featureToggles.isNewUserCodeUiEnabled && !isReadCardRecoveryAllowed ->
-            ForgotButton.Unavailable
+            ForgotButton.Unavailable(ResetUnavailableReason.RecoveryDisabled)
         else -> ForgotButton.Reset
     }
 
-    fun isCodeResetUnavailable(error: TangemError): Boolean = resetCodeType == UserCodeType.AccessCode &&
-        resetStep == ResetPinService.State.NeedScanResetCard &&
-        isAccessCodeScreensEnabled &&
-        error.isNotResettableCardError()
+    fun isCodeResetUnavailable(error: TangemError): Boolean = resetUnavailableReason(error) != null
+
+    fun resetUnavailableReason(error: TangemError): ResetUnavailableReason? {
+        val isFirstResetScan = resetCodeType == UserCodeType.AccessCode &&
+            resetStep == ResetPinService.State.NeedScanResetCard &&
+            isAccessCodeScreensEnabled
+        return if (isFirstResetScan) error.toResetUnavailableReason() else null
+    }
 
     fun onCardRead(isRecoveryAllowed: Boolean) {
         if (isCodeResetInProgress) return
@@ -81,13 +90,18 @@ internal class UserCodeFlowVariants(private val featureToggles: CardSdkFeatureTo
 
     private fun alwaysShownForgotButton(isCardResettable: Boolean): ForgotButton = when {
         !isCardRead -> ForgotButton.Reset
-        isCardResettable && isReadCardRecoveryAllowed -> ForgotButton.Reset
-        else -> ForgotButton.Unavailable
+        !isCardResettable -> ForgotButton.Unavailable(ResetUnavailableReason.NoBackup)
+        !isReadCardRecoveryAllowed -> ForgotButton.Unavailable(ResetUnavailableReason.RecoveryDisabled)
+        else -> ForgotButton.Reset
     }
 
-    private fun TangemError.isNotResettableCardError(): Boolean = this is TangemSdkError.NoActiveBackup ||
-        this is TangemSdkError.UserCodeRecoveryDisabled ||
-        this is TangemSdkError.NotSupportedFirmwareVersion
+    private fun TangemError.toResetUnavailableReason(): ResetUnavailableReason? = when (this) {
+        is TangemSdkError.NoActiveBackup, is TangemSdkError.NotSupportedFirmwareVersion -> {
+            ResetUnavailableReason.NoBackup
+        }
+        is TangemSdkError.UserCodeRecoveryDisabled -> ResetUnavailableReason.RecoveryDisabled
+        else -> null
+    }
 
     private fun read(isEnabled: () -> Boolean): Boolean = featureToggles.isNewUserCodeUiEnabled && isEnabled()
 }

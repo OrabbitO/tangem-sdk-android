@@ -20,6 +20,8 @@ sealed interface CardSdkAnalyticsEvent {
 
     data class ResetCodesCanceled(val screen: Screen) : CardSdkAnalyticsEvent
 
+    data class ResetCodesUnavailable(val reason: ResetUnavailableReason) : CardSdkAnalyticsEvent
+
     data class SavePasswordRequested(
         val trigger: SavePasswordTrigger,
         val result: AccessCodeSaveResult,
@@ -49,6 +51,11 @@ sealed interface CardSdkAnalyticsEvent {
     enum class InputMethod {
         Typed,
         Autofill,
+    }
+
+    enum class ResetUnavailableReason {
+        NoBackup,
+        RecoveryDisabled,
     }
 
     enum class SavePasswordTrigger {

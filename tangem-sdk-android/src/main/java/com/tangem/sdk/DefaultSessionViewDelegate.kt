@@ -62,7 +62,7 @@ class DefaultSessionViewDelegate(
         onSupportRequested = onSupportRequested,
         isResetIntroEnabled = { flowVariants.isForgotAccessCodeEnabled },
         onResetFinished = flowVariants::onCodeResetFinished,
-        isCodeResetUnavailable = flowVariants::isCodeResetUnavailable,
+        resetUnavailableReason = flowVariants::resetUnavailableReason,
         onResetStepChanged = flowVariants::onCodeResetStepChanged,
     ).apply { userCodeAnalytics = this@DefaultSessionViewDelegate.userCodeAnalytics }
 
@@ -211,7 +211,7 @@ class DefaultSessionViewDelegate(
                     type = type,
                     isFirstAttempt = isFirstAttempt,
                     showForgotButton = forgotButton != ForgotButton.Hidden,
-                    canResetCode = forgotButton != ForgotButton.Unavailable,
+                    resetUnavailableReason = (forgotButton as? ForgotButton.Unavailable)?.reason,
                     cardId = cardId,
                     cardIdSuffix = cardId?.let(::cardIdSuffixOfFormatted),
                     callback = callback.doOnUserForgotTheCode { flowVariants.onCodeResetStarted(type) },

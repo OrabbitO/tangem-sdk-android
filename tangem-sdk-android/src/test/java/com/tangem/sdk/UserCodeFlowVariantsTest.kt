@@ -3,6 +3,7 @@ package com.tangem.sdk
 import com.tangem.common.UserCodeType
 import com.tangem.common.core.TangemSdkError
 import com.tangem.operations.resetcode.ResetPinService
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -142,7 +143,7 @@ internal class UserCodeFlowVariantsTest {
         val button = variants.forgotButton(UserCodeType.AccessCode, isCardResettable = false)
 
         // Assert
-        assertEquals(ForgotButton.Unavailable, button)
+        assertEquals(ForgotButton.Unavailable(ResetUnavailableReason.NoBackup), button)
     }
 
     @Test
@@ -162,7 +163,10 @@ internal class UserCodeFlowVariantsTest {
         val variants = createVariants()
         variants.onCardRead(isRecoveryAllowed = false)
 
-        assertEquals(ForgotButton.Unavailable, variants.forgotButton(UserCodeType.AccessCode, isCardResettable = true))
+        assertEquals(
+            ForgotButton.Unavailable(ResetUnavailableReason.RecoveryDisabled),
+            variants.forgotButton(UserCodeType.AccessCode, isCardResettable = true),
+        )
     }
 
     @Test
@@ -212,7 +216,10 @@ internal class UserCodeFlowVariantsTest {
 
         variants.onFlowFinished()
 
-        assertEquals(ForgotButton.Unavailable, variants.forgotButton(UserCodeType.AccessCode, isCardResettable = true))
+        assertEquals(
+            ForgotButton.Unavailable(ResetUnavailableReason.RecoveryDisabled),
+            variants.forgotButton(UserCodeType.AccessCode, isCardResettable = true),
+        )
     }
 
     @Test
@@ -240,10 +247,30 @@ internal class UserCodeFlowVariantsTest {
         )
 
         // Act
-        val results = errors.map(variants::isCodeResetUnavailable)
+        val results = errors.map(variants::resetUnavailableReason)
 
         // Assert
-        assertEquals(listOf(true, true, true), results)
+        assertEquals(
+            listOf(
+                ResetUnavailableReason.NoBackup,
+                ResetUnavailableReason.RecoveryDisabled,
+                ResetUnavailableReason.NoBackup,
+            ),
+            results,
+        )
+    }
+
+    @Test
+    fun `GIVEN access code screens treatment WHEN read card has no backup and recovery disabled THEN no backup reported`() {
+        // Arrange
+        val variants = createVariants()
+        variants.onCardRead(isRecoveryAllowed = false)
+
+        // Act
+        val button = variants.forgotButton(UserCodeType.AccessCode, isCardResettable = false)
+
+        // Assert
+        assertEquals(ForgotButton.Unavailable(ResetUnavailableReason.NoBackup), button)
     }
 
     @Test

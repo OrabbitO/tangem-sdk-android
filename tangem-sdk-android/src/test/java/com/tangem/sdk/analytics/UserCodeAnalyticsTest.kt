@@ -12,6 +12,8 @@ import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.InputMethod
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetCodesCanceled
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetCodesScanFailed
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetCodesStarted
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetCodesUnavailable
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordRequested
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordTrigger
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
@@ -199,6 +201,25 @@ internal class UserCodeAnalyticsTest {
 
         // Assert
         assertEquals(emptyList<CardSdkAnalyticsEvent>(), events)
+    }
+
+    @Test
+    fun `GIVEN card cannot reset the code WHEN first reset tap fails THEN failure and unavailable sent`() {
+        // Act
+        analytics.onResetCodesScanFailed(
+            ResetPinService.State.NeedScanResetCard,
+            TangemSdkError.UserCodeRecoveryDisabled(),
+        )
+        analytics.onResetCodesUnavailable(ResetUnavailableReason.RecoveryDisabled)
+
+        // Assert
+        assertEquals(
+            listOf(
+                ResetCodesScanFailed(Screen.ResetCodesScanTarget, TangemSdkError.UserCodeRecoveryDisabled().code),
+                ResetCodesUnavailable(ResetUnavailableReason.RecoveryDisabled),
+            ),
+            events,
+        )
     }
 
     @Test

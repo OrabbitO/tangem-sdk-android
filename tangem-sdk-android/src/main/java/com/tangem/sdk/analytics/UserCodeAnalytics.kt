@@ -6,6 +6,7 @@ import com.tangem.common.core.TangemSdkError
 import com.tangem.operations.resetcode.ResetPinService
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.InputMethod
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.SavePasswordTrigger
 import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
 import com.tangem.sdk.passwordmanager.AccessCodeSaveResult
@@ -59,6 +60,10 @@ internal class UserCodeAnalytics(
                 send(CardSdkAnalyticsEvent.ResetCodesScanFailed(screen, error.code))
             }
         }
+    }
+
+    fun onResetCodesUnavailable(reason: ResetUnavailableReason) = runOnMain {
+        send(CardSdkAnalyticsEvent.ResetCodesUnavailable(reason))
     }
 
     fun onSavePasswordAnswered(trigger: SavePasswordTrigger, result: AccessCodeSaveResult) {
