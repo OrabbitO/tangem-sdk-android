@@ -8,7 +8,7 @@ import org.junit.Test
 
 internal class AccessCodeSaveTrackerTest {
 
-    private val tracker = AccessCodeSaveTracker(isEnabled = true)
+    private val tracker = AccessCodeSaveTracker(isOfferedOnChange = { true }, isOfferedOnRestore = { true })
 
     @Test
     fun `access code set in a succeeded session is offered for that card`() {
@@ -24,18 +24,18 @@ internal class AccessCodeSaveTrackerTest {
     fun `access code is named by the device read in the session`() {
         tracker.onSessionStarted(CARD_ID, ProductType.ANY)
         tracker.onDeviceRead(ProductType.RING)
-        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, ACCESS_CODE)
+        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
 
         val save = tracker.takeOnSessionSucceeded()
 
-        assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE, isNewCode = false), save)
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE), save)
     }
 
     @Test
     fun `device read in the previous session does not name the code of the next one`() {
         tracker.onSessionStarted(CARD_ID, ProductType.ANY)
         tracker.onDeviceRead(ProductType.RING)
-        tracker.onSessionFailed()
+        tracker.takeRestoredOnSessionFailed()
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
 
@@ -57,7 +57,7 @@ internal class AccessCodeSaveTrackerTest {
     fun `failed session offers nothing`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
-        tracker.onSessionFailed()
+        tracker.takeRestoredOnSessionFailed()
 
         assertNull(tracker.takeOnSessionSucceeded())
     }
@@ -75,7 +75,7 @@ internal class AccessCodeSaveTrackerTest {
     @Test
     fun `code of a failed session is not offered after the next session`() {
         tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
-        tracker.onSessionFailed()
+        tracker.takeRestoredOnSessionFailed()
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
 
         assertNull(tracker.takeOnSessionSucceeded())
@@ -98,8 +98,8 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
-    fun `disabled tracker offers nothing`() {
-        val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
+    fun `access code set without the change offer is not offered`() {
+        val disabledTracker = AccessCodeSaveTracker(isOfferedOnChange = { false }, isOfferedOnRestore = { true })
         disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
         disabledTracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
 
@@ -107,55 +107,17 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
-    fun `entered access code is offered for the card it was requested for once the session succeeds`() {
-        tracker.onSessionStarted(cardId = null, productType = ProductType.RING)
-        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, ACCESS_CODE)
-
-        val save = tracker.takeOnSessionSucceeded()
-
-        assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE, isNewCode = false), save)
-    }
-
-    @Test
-    fun `last entered access code is offered after a wrong one`() {
-        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
-        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, "wrong code")
-        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, ACCESS_CODE)
-
-        assertEquals(ACCESS_CODE, tracker.takeOnSessionSucceeded()?.accessCode)
-    }
-
-    @Test
-    fun `new access code is offered instead of the entered one`() {
-        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
-        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, "current code")
-        tracker.onUserCodeChanged(UserCodeType.AccessCode, ACCESS_CODE)
-
-        val save = tracker.takeOnSessionSucceeded()
-
-        assertEquals(AccessCodeSave(CARD_ID, ProductType.CARD, ACCESS_CODE, isNewCode = true), save)
-    }
-
-    @Test
-    fun `entered access code of a failed session is not offered`() {
-        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
-        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, ACCESS_CODE)
-        tracker.onSessionFailed()
-
-        assertNull(tracker.takeOnSessionSucceeded())
-    }
-
-    @Test
-    fun `restored access code is offered with the product type of the session that wrote it`() {
+    fun `restored access code is offered when the session that asked for it ends`() {
         tracker.onSessionStarted(CARD_ID, ProductType.RING)
+        tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 
-        val save = tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+        val save = tracker.takeRestoredOnSessionSucceeded()
 
         assertEquals(AccessCodeSave(CARD_ID, ProductType.RING, ACCESS_CODE), save)
     }
 
     @Test
-    fun `restored access code is not offered again when the session ends`() {
+    fun `restored access code is not shown as a changed one`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 
@@ -163,44 +125,41 @@ internal class AccessCodeSaveTrackerTest {
     }
 
     @Test
-    fun `code entered before the restore is not offered when the session ends`() {
+    fun `restored access code is offered only once`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
-        tracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, "forgotten code")
+        tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
+        tracker.takeRestoredOnSessionSucceeded()
+
+        assertNull(tracker.takeRestoredOnSessionSucceeded())
+    }
+
+    @Test
+    fun `restored access code is offered when the session that asked for it fails`() {
+        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
         tracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 
-        assertNull(tracker.takeOnSessionSucceeded())
-    }
+        val save = tracker.takeRestoredOnSessionFailed()
 
-    @Test
-    fun `entered passcode is never offered`() {
-        tracker.onSessionStarted(CARD_ID, ProductType.CARD)
-        tracker.onUserCodeEntered(UserCodeType.Passcode, CARD_ID, ACCESS_CODE)
-
-        assertNull(tracker.takeOnSessionSucceeded())
-    }
-
-    @Test
-    fun `disabled tracker does not offer an entered access code`() {
-        val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
-        disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
-        disabledTracker.onUserCodeEntered(UserCodeType.AccessCode, CARD_ID, ACCESS_CODE)
-
-        assertNull(disabledTracker.takeOnSessionSucceeded())
+        assertEquals(AccessCodeSave(CARD_ID, ProductType.CARD, ACCESS_CODE), save)
+        assertNull(tracker.takeRestoredOnSessionFailed())
+        assertNull(tracker.takeRestoredOnSessionSucceeded())
     }
 
     @Test
     fun `restored access code without a card id is not offered`() {
         tracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        tracker.onAccessCodeRestored(cardId = null, accessCode = ACCESS_CODE)
 
-        assertNull(tracker.onAccessCodeRestored(cardId = null, accessCode = ACCESS_CODE))
+        assertNull(tracker.takeRestoredOnSessionSucceeded())
     }
 
     @Test
-    fun `disabled tracker does not offer a restored access code`() {
-        val disabledTracker = AccessCodeSaveTracker(isEnabled = false)
+    fun `restored access code without the restore offer is not offered`() {
+        val disabledTracker = AccessCodeSaveTracker(isOfferedOnChange = { true }, isOfferedOnRestore = { false })
         disabledTracker.onSessionStarted(CARD_ID, ProductType.CARD)
+        disabledTracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE)
 
-        assertNull(disabledTracker.onAccessCodeRestored(CARD_ID, ACCESS_CODE))
+        assertNull(disabledTracker.takeRestoredOnSessionSucceeded())
     }
 
     private companion object {

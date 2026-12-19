@@ -8,6 +8,7 @@ import com.tangem.common.core.CompletionCallback
 import com.tangem.common.core.ProductType
 import com.tangem.common.core.TangemError
 import com.tangem.operations.resetcode.ResetPinService
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.ResetUnavailableReason
 
 sealed class SessionViewDelegateState {
     data class Error(val error: TangemError) : SessionViewDelegateState()
@@ -32,6 +33,7 @@ sealed class SessionViewDelegateState {
         val callback: CompletionCallback<String>,
         /** Offers the access code saved in the password manager for this card as a suggestion in the field. */
         val savedCodeRequest: PendingGetCredentialRequest? = null,
+        val resetUnavailableReason: ResetUnavailableReason? = null,
     ) : SessionViewDelegateState()
 
     data class PinChangeRequested(
@@ -48,6 +50,7 @@ sealed class SessionViewDelegateState {
         val state: ResetPinService.State,
         val cardId: String?,
         val callback: CompletionCallback<Boolean>,
+        val cardIdSuffix: String? = null,
     ) : SessionViewDelegateState()
 
     data class WrongCard(val wrongValueType: WrongValueType) : SessionViewDelegateState()

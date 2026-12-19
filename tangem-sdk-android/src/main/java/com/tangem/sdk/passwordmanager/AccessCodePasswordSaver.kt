@@ -14,7 +14,7 @@ import androidx.lifecycle.LifecycleOwner
 import com.tangem.Log
 import com.tangem.common.core.CardIdDisplayFormat
 import com.tangem.common.core.ProductType
-import com.tangem.sdk.formatCardIdSuffix
+import com.tangem.common.formatCardIdSuffix
 import com.tangem.sdk.nfc.NfcManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -34,7 +34,6 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class AccessCodePasswordSaver internal constructor(
     private val credentialManager: CredentialManager,
-    private val offers: AccessCodeSaveOffers,
     private val awaitCardRemoved: suspend () -> Boolean,
 ) {
 
@@ -46,7 +45,6 @@ class AccessCodePasswordSaver internal constructor(
      */
     constructor(context: Context, nfcManager: NfcManager?) : this(
         credentialManager = CredentialManager.create(context),
-        offers = SharedPreferencesAccessCodeSaveOffers(context),
         awaitCardRemoved = { nfcManager?.awaitTagRemoved() ?: true },
     )
 
@@ -56,8 +54,8 @@ class AccessCodePasswordSaver internal constructor(
         productType: ProductType,
         accessCode: String,
         cardIdDisplayFormat: CardIdDisplayFormat = CardIdDisplayFormat.Full,
-    ) {
-        offerToSave(
+    ): AccessCodeSaveResult {
+        return offerToSave(
             activity = activity,
             save = AccessCodeSave(cardId = cardId, productType = productType, accessCode = accessCode),
             cardIdDisplayFormat = cardIdDisplayFormat,
@@ -69,21 +67,18 @@ class AccessCodePasswordSaver internal constructor(
         activity: Activity,
         save: AccessCodeSave,
         cardIdDisplayFormat: CardIdDisplayFormat,
-    ) {
-        if (!save.isNewCode && offers.wasOffered(save.cardId)) return
+    ): AccessCodeSaveResult {
         // if the card is held longer, the sheet is shown anyway: a covered sheet does not block the flow
         when (withTimeoutOrNull(CARD_REMOVAL_TIMEOUT_MS) { awaitCardRemoved() }) {
             null -> Log.view { "The card is still at the phone, offering to save the access code anyway" }
             // the sheet would pause the app in the middle of the session and turn NFC reader mode off
             false -> {
                 Log.view { "A new session has started, saving the access code is not offered" }
-                return
+                return AccessCodeSaveResult.NotShown
             }
             true -> Unit
         }
-        // a declined offer counts too: the user is not asked again for a code they entered
-        offers.markOffered(save.cardId)
-        try {
+        return try {
             val request = CreatePasswordRequest(
                 id = username(save.cardId, save.productType, cardIdDisplayFormat),
                 password = save.accessCode,
@@ -91,11 +86,13 @@ class AccessCodePasswordSaver internal constructor(
             createUnlessSheetLost(activity, request)
         } catch (e: CreateCredentialCancellationException) {
             Log.view { "The user declined saving the access code" }
+            AccessCodeSaveResult.Dismissed
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // providers without Google services throw their own exception types
             Log.error { "Saving the access code to the password manager failed: ${e.javaClass.simpleName}" }
+            AccessCodeSaveResult.NotShown
         }
     }
 
@@ -111,26 +108,29 @@ class AccessCodePasswordSaver internal constructor(
     internal fun savedCode(response: GetCredentialResponse): String? =
         (response.credential as? PasswordCredential)?.password
 
-    internal fun markOffered(cardId: String) {
-        offers.markOffered(cardId)
-    }
-
     // Credential Manager never answers if its sheet is closed by another app opened on top, e.g. the one the system
     // opens for the card left at the phone once the sheet has paused the app and turned NFC reader mode off
-    private suspend fun createUnlessSheetLost(activity: Activity, request: CreatePasswordRequest) {
+    private suspend fun createUnlessSheetLost(
+        activity: Activity,
+        request: CreatePasswordRequest,
+    ): AccessCodeSaveResult {
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle
         if (lifecycle == null) {
             credentialManager.createCredential(context = activity, request = request)
-            return
+            return AccessCodeSaveResult.Saved
         }
-        coroutineScope {
+        return coroutineScope {
             val creation = async { credentialManager.createCredential(context = activity, request = request) }
             val sheetLost = async { awaitSheetLost(lifecycle) }
             select {
-                creation.onAwait { sheetLost.cancel() }
+                creation.onAwait {
+                    sheetLost.cancel()
+                    AccessCodeSaveResult.Saved
+                }
                 sheetLost.onAwait {
                     Log.view { "The save access code sheet closed without an answer" }
                     creation.cancel()
+                    AccessCodeSaveResult.Dismissed
                 }
             }
         }

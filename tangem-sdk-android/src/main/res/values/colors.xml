@@ -73,11 +73,17 @@
     <color name="sdk_color_text_tertiary">#660F0F0F</color>
     <color name="sdk_color_text_status_info">#0090F9</color>
     <color name="sdk_color_text_status_error">#FE4142</color>
+    <color name="sdk_color_text_status_warning">#E68A03</color>
     <color name="sdk_color_border_tertiary">#33000000</color>
     <color name="sdk_color_border_status_error">#FE4142</color>
     <color name="sdk_color_border_status_warning_subtle">#F7CA75</color>
     <color name="sdk_color_icon_status_error">#FE4142</color>
     <color name="sdk_color_icon_status_warning">#E68A03</color>
     <color name="sdk_color_icon_accent">#0099FF</color>
+    <color name="sdk_color_bg_transparent_secondary">#1A0F0F0F</color>
+    <color name="sdk_reset_card_restored_bg">#0085F8</color>
+    <color name="sdk_reset_card_backup_bg">#E6E6E6</color>
+    <color name="sdk_reset_card_backup_badge_bg">#0D0F0F0F</color>
+    <color name="sdk_reset_card_restored_badge_bg">#1AFFFFFF</color>
 
 </resources>

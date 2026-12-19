@@ -28,6 +28,21 @@
             app:srcCompat="@drawable/ic_cross_24"
             app:tint="@color/sdk_color_icon_primary" />
 
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/btnSupport"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
+            android:layout_marginEnd="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/common_support"
+            android:focusable="true"
+            android:padding="12dp"
+            android:visibility="gone"
+            app:srcCompat="@drawable/ic_sdk_chat_24"
+            app:tint="@color/sdk_color_icon_primary" />
+
     </FrameLayout>
 
     <FrameLayout
@@ -104,6 +119,13 @@
                     android:text="@string/reset_codes_btn_forgot_your_code"
                     android:textAppearance="@style/TextAppearance.Sdk.Subheading.Medium"
                     android:textColor="@color/sdk_color_text_status_info" />
+
+                <include
+                    android:id="@+id/edgeSpacesNote"
+                    layout="@layout/user_code_edge_spaces_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
 
             </LinearLayout>
 

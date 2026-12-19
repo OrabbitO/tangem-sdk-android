@@ -4,24 +4,22 @@ import com.tangem.Log
 import com.tangem.common.UserCodeType
 import com.tangem.common.core.ProductType
 
-/**
- * @property isNewCode the code has just been set on the card, rather than entered to unlock it. A new code is
- * offered every time, an entered one only if the card has never been offered before.
- */
 internal data class AccessCodeSave(
     val cardId: String,
     val productType: ProductType,
     val accessCode: String,
-    val isNewCode: Boolean = true,
 ) {
-    override fun toString(): String = "AccessCodeSave(cardId=$cardId, productType=$productType, isNewCode=$isNewCode)"
+    override fun toString(): String = "AccessCodeSave(cardId=$cardId, productType=$productType)"
 }
 
 /**
- * Keeps the access code set or entered in the current session until the session ends: it is offered for saving
- * only once the card has accepted it.
+ * Keeps the access code set in the current session until the session ends: it is offered for saving only once
+ * the card has accepted it. An entered code is never offered, only a saved one is suggested.
  */
-internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
+internal class AccessCodeSaveTracker(
+    private val isOfferedOnChange: () -> Boolean,
+    private val isOfferedOnRestore: () -> Boolean,
+) {
 
     @Volatile
     private var cardId: String? = null
@@ -30,12 +28,12 @@ internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
     private var productType: ProductType = ProductType.ANY
 
     @Volatile
-    private var newAccessCode: String? = null
+    private var accessCode: String? = null
 
     @Volatile
-    private var enteredAccessCode: EnteredAccessCode? = null
+    private var restoredSave: AccessCodeSave? = null
 
-    // a command may ask for the codes while preparing, before the session starts, so the codes are kept here
+    // a command may ask for the new code while preparing, before the session starts, so the code is kept here
     fun onSessionStarted(cardId: String?, productType: ProductType) {
         this.cardId = cardId
         this.productType = productType
@@ -46,50 +44,39 @@ internal class AccessCodeSaveTracker(private val isEnabled: Boolean) {
     }
 
     fun onUserCodeChanged(type: UserCodeType, code: String) {
-        if (isEnabled && type == UserCodeType.AccessCode) newAccessCode = code
+        if (type == UserCodeType.AccessCode && isOfferedOnChange()) accessCode = code
     }
 
-    // a wrong code is requested again, so the last entered one is the code the card accepts
-    fun onUserCodeEntered(type: UserCodeType, cardId: String?, code: String) {
-        if (isEnabled && type == UserCodeType.AccessCode) enteredAccessCode = EnteredAccessCode(cardId, code)
+    // the restored code is already on the card, so it is offered however the session that asked for it ends
+    fun takeRestoredOnSessionFailed(): AccessCodeSave? {
+        accessCode = null
+        return takeRestoredOnSessionSucceeded()
     }
 
-    fun onSessionFailed() {
-        newAccessCode = null
-        enteredAccessCode = null
-    }
-
-    fun onAccessCodeRestored(cardId: String?, accessCode: String): AccessCodeSave? {
-        if (!isEnabled) return null
-        // the code entered before the restore is the forgotten one
-        enteredAccessCode = null
+    // offered once the session that asked for the code ends: it goes on with the card while the code is restored
+    fun onAccessCodeRestored(cardId: String?, accessCode: String) {
+        if (!isOfferedOnRestore()) return
         if (cardId == null) {
             Log.error { "Cannot offer to save the restored access code: no card id" }
-            return null
+            return
         }
-        return AccessCodeSave(cardId = cardId, productType = productType, accessCode = accessCode)
+        restoredSave = AccessCodeSave(cardId = cardId, productType = productType, accessCode = accessCode)
+    }
+
+    fun takeRestoredOnSessionSucceeded(): AccessCodeSave? {
+        val save = restoredSave
+        restoredSave = null
+        return save
     }
 
     fun takeOnSessionSucceeded(): AccessCodeSave? {
-        val newCode = newAccessCode
-        val entered = enteredAccessCode
-        newAccessCode = null
-        enteredAccessCode = null
-
-        val code = newCode ?: entered?.code ?: return null
-        // a scan session does not know the card in advance, the code request does
-        val cardId = cardId ?: entered?.cardId
+        val code = accessCode ?: return null
+        accessCode = null
+        val cardId = cardId
         if (cardId == null) {
             Log.error { "Cannot offer to save the access code: the session has no card id" }
             return null
         }
-        return AccessCodeSave(
-            cardId = cardId,
-            productType = productType,
-            accessCode = code,
-            isNewCode = newCode != null,
-        )
+        return AccessCodeSave(cardId = cardId, productType = productType, accessCode = code)
     }
-
-    private class EnteredAccessCode(val cardId: String?, val code: String)
 }

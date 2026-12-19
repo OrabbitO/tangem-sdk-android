@@ -7,12 +7,14 @@ import android.widget.TextView
 import com.tangem.common.extensions.VoidCallback
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
+import com.tangem.sdk.extensions.show
 
 class AlreadyActivatedWidget(mainView: View) : BaseSessionDelegateStateWidget(mainView) {
 
     var onConfirm: VoidCallback? = null
     var onJustBoughtClick: VoidCallback? = null
     var onClose: VoidCallback? = null
+    var onSupport: VoidCallback? = null
 
     private val tvTitle = mainView.findViewById<TextView>(R.id.tvTitle)
     private val tvMessage = mainView.findViewById<TextView>(R.id.tvMessage)
@@ -21,6 +23,7 @@ class AlreadyActivatedWidget(mainView: View) : BaseSessionDelegateStateWidget(ma
     private val llWarning = mainView.findViewById<LinearLayout>(R.id.warningView)
     private val btnJustBought = llWarning?.findViewById<Button>(R.id.btnJustBought)
     private val btnClose: View? = mainView.findViewById(R.id.btnClose)
+    private val btnSupport: View? = mainView.findViewById(R.id.btnSupport)
 
     init {
         tvTitle.setText(R.string.already_activated_title)
@@ -30,6 +33,11 @@ class AlreadyActivatedWidget(mainView: View) : BaseSessionDelegateStateWidget(ma
         btnConfirm.setOnClickListener { onConfirm?.invoke() }
         btnJustBought?.setOnClickListener { onJustBoughtClick?.invoke() }
         btnClose?.setOnClickListener { onClose?.invoke() }
+        btnSupport?.setOnClickListener { onSupport?.invoke() }
+    }
+
+    fun setSupportVisible(isVisible: Boolean) {
+        btnSupport?.show(isVisible)
     }
 
     override fun setState(params: SessionViewDelegateState) {

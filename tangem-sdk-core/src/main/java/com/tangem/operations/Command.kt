@@ -209,6 +209,9 @@ abstract class Command<T : CommandResponse> : ApduSerializable<T>, CardSessionRu
                 }
                 is CompletionResult.Success -> {
                     session.releaseTag()
+                    val firmwareVersion = session.environment.card?.firmwareVersion
+                    val isAccessCodeSentWithCommand = firmwareVersion != null && firmwareVersion < FirmwareVersion.v8
+                    if (isAccessCodeSentWithCommand) session.viewDelegate.onAccessCodeAccepted()
                     // Should be incremented only for success responses. Do not increment on security delay responses.
                     session.secureChannelSession?.packetCounter?.let {
                         Log.session { "Current packet counter is $it" }

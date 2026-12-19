@@ -1,12 +1,13 @@
 package com.tangem.sdk.ui
 
 import android.content.Context
-import android.graphics.Outline
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
+import android.widget.EditText
 import androidx.annotation.UiThread
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.tangem.Log
 import com.tangem.ViewDelegateMessage
@@ -15,10 +16,17 @@ import com.tangem.common.Timer
 import com.tangem.common.UserCodeType
 import com.tangem.common.core.*
 import com.tangem.sdk.CardSdkFeatureToggles
+import com.tangem.sdk.CardSdkSupportRequest
 import com.tangem.sdk.R
+import com.tangem.sdk.normalizeUserCode
 import com.tangem.sdk.SessionViewDelegateState
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Button
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.InputMethod
+import com.tangem.sdk.analytics.CardSdkAnalyticsEvent.Screen
+import com.tangem.sdk.analytics.UserCodeAnalytics
 import com.tangem.sdk.extensions.SecurityModeController
 import com.tangem.sdk.extensions.hide
+import com.tangem.sdk.extensions.hideSoftKeyboard
 import com.tangem.sdk.extensions.show
 import com.tangem.sdk.nfc.CompositeNfcLocationProvider
 import com.tangem.sdk.nfc.NfcManager
@@ -38,6 +46,7 @@ class NfcSessionDialog(
     private val compositeProvider: CompositeNfcLocationProvider,
     private val iconScanRes: Int? = null,
     internal val featureToggles: CardSdkFeatureToggles = CardSdkFeatureToggles(),
+    private val onSupportRequested: ((CardSdkSupportRequest) -> Unit)? = null,
 ) : BaseSdkDialog(context) {
 
     private lateinit var taskContainer: ViewGroup
@@ -60,6 +69,9 @@ class NfcSessionDialog(
         get() = listOfNotNull(pinCodeRequestWidgetV2, pinCodeChangeWidgetV2, accessCodeChangedWidget)
 
     private var currentState: SessionViewDelegateState? = null
+
+    internal var userCodeAnalytics: UserCodeAnalytics? = null
+    private var isSavedAccessCodeSubmitted = false
     private val urlOpener: UrlOpener = DefaultUrlOpener(context)
 
     @Deprecated("Used to fix lack of security delay on cards with firmware version below 1.21")
@@ -84,10 +96,12 @@ class NfcSessionDialog(
         touchCardWidget = TouchCardWidget(view.findViewById(R.id.flImageContainer), nfcLocationData)
         touchCardWidget.setIconScanRes(iconScanRes)
         progressStateWidget = ProgressbarStateWidget(view.findViewById(R.id.clProgress))
-        pinCodeRequestWidget = PinCodeRequestWidget(view.findViewById(R.id.csPinCode))
+        val keepEdgeSpaces = featureToggles.isAccessCodeEdgeSpacesEnabled
+        pinCodeRequestWidget = PinCodeRequestWidget(view.findViewById(R.id.csPinCode), keepEdgeSpaces)
         pinCodeSetChangeWidget = PinCodeModificationWidget(
             view.findViewById(R.id.llChangePin),
             PinCodeModificationWidget.Mode.SET,
+            keepEdgeSpaces,
         )
         messageWidget = MessageWidget(view.findViewById(R.id.llMessage))
         howToTapWidget = HowToTapWidget(howToContainer, nfcManager, compositeProvider)
@@ -101,6 +115,7 @@ class NfcSessionDialog(
         welcomeBackContainer.removeAllViews()
         welcomeBackContainer.addView(welcomeBackView)
         welcomeBackWidget = AlreadyActivatedWidget(welcomeBackView)
+        welcomeBackWidget.setSupportVisible(onSupportRequested != null)
 
         stateWidgets.add(headerWidget)
         stateWidgets.add(touchCardWidget)
@@ -114,9 +129,13 @@ class NfcSessionDialog(
         if (featureToggles.isNewUserCodeUiEnabled) {
             val pinCodeView = layoutInflater.inflate(R.layout.pin_code_request_layout_v2, pinCodeContainer, false)
             pinCodeContainer.addView(pinCodeView)
-            pinCodeRequestWidgetV2 = PinCodeRequestWidgetV2(pinCodeView).also(stateWidgets::add)
+            pinCodeRequestWidgetV2 = PinCodeRequestWidgetV2(pinCodeView, keepEdgeSpaces).also { widget ->
+                widget.setSupportVisible(onSupportRequested != null)
+                stateWidgets.add(widget)
+            }
             pinCodeChangeWidgetV2 = PinCodeModificationWidgetV2(
                 inflateIntoPinCodeContainer(layoutInflater, R.layout.pin_code_change_layout_v2),
+                keepEdgeSpaces,
             ).also(stateWidgets::add)
             accessCodeChangedWidget = AccessCodeChangedWidget(
                 inflateIntoPinCodeContainer(layoutInflater, R.layout.access_code_changed_layout),
@@ -126,8 +145,19 @@ class NfcSessionDialog(
         headerWidget.onHowTo = { show(SessionViewDelegateState.HowToTap) {} }
 
         if (featureToggles.isNewUserCodeUiEnabled) roundBottomSheetTopCorners()
+        hideKeyboardWithoutTextField(view)
 
-        behavior.state = BottomSheetBehavior.STATE_COLLAPSED
+        behavior.skipCollapsed = true
+        behavior.state = BottomSheetBehavior.STATE_EXPANDED
+    }
+
+    // The system shows the keyboard back when the window gets the focus again, e.g. after the saved access code is
+    // picked in the password manager, even though the code is already sent and no text field has the focus
+    private fun hideKeyboardWithoutTextField(view: View) {
+        view.viewTreeObserver.addOnGlobalLayoutListener {
+            val isKeyboardShown = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (isKeyboardShown && view.findFocus() !is EditText) view.hideSoftKeyboard()
+        }
     }
 
     private fun inflateIntoPinCodeContainer(inflater: LayoutInflater, layoutRes: Int): View {
@@ -135,17 +165,6 @@ class NfcSessionDialog(
         view.hide()
         pinCodeContainer.addView(view)
         return view
-    }
-
-    private fun roundBottomSheetTopCorners() {
-        val bottomSheet = findDesignBottomSheetView() ?: return
-        val radius = context.resources.getDimension(R.dimen.bottom_sheet_corner_radius)
-        bottomSheet.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height + radius.toInt(), radius)
-            }
-        }
-        bottomSheet.clipToOutline = true
     }
 
     override fun onStop() {
@@ -176,6 +195,7 @@ class NfcSessionDialog(
     fun show(state: SessionViewDelegateState, onDialogShowed: () -> Unit) {
         postUI {
             if (ownerActivity?.isFinishing == true) return@postUI
+            if (isHiddenByCardEvent(state)) return@postUI
             if (!this.isShowing) {
                 show()
             }
@@ -186,6 +206,15 @@ class NfcSessionDialog(
 
             currentState = state
         }
+    }
+
+    // the card stays in the NFC field after the code is written: its events must not replace the success screen
+    private fun isHiddenByCardEvent(state: SessionViewDelegateState): Boolean {
+        if (currentState !is SessionViewDelegateState.AccessCodeChanged) return false
+        return state is SessionViewDelegateState.TagConnected ||
+            state is SessionViewDelegateState.TagLost ||
+            state is SessionViewDelegateState.WrongCard ||
+            state is SessionViewDelegateState.Ready
     }
 
     private fun setSecurityModelIfPinCode(state: SessionViewDelegateState) {
@@ -263,16 +292,21 @@ class NfcSessionDialog(
 
             // pincode entering failed if an user dismiss the dialog from any moment
             pinCodeRequestWidget.onBottomSheetDismiss = {
+                reportEnterCodeClosed(state)
                 state.callback(CompletionResult.Failure(TangemSdkError.UserCancelled()))
             }
 
             pinCodeRequestWidget.onContinue = {
+                if (it.isUserForgotTheCode()) reportForgotTapped(state)
+                reportEnterCodeResult(state, it)
                 enableBottomSheetAnimation()
                 pinCodeRequestWidget.onContinue = null
+                pinCodeRequestWidget.onBottomSheetDismiss = null
                 setStateAndShow(getEmptyOnReadyEvent(), headerWidget, touchCardWidget, messageWidget)
                 postUI(msTime = 200) { state.callback(it) }
             }
 
+            reportEnterCodeOpened(state)
             setStateAndShow(state, headerWidget, pinCodeRequestWidget)
             performHapticFeedback()
         }
@@ -295,10 +329,24 @@ class NfcSessionDialog(
                 dismissWithAnimation = false
                 cancel()
             }
+            var isClosedForSupport = false
+            widget.onSupport = {
+                widget.onSupport = null
+                isClosedForSupport = true
+                dismissWithAnimation = false
+                cancel()
+                onSupportRequested?.invoke(CardSdkSupportRequest.EnterUserCode(state.type, state.cardId))
+            }
             widget.onBottomSheetDismiss = {
+                if (!isClosedForSupport) reportEnterCodeClosed(state)
                 state.callback(CompletionResult.Failure(TangemSdkError.UserCancelled()))
             }
+            widget.onForgotTapped = {
+                reportForgotTapped(state)
+                state.resetUnavailableReason?.let { reason -> userCodeAnalytics?.onResetCodesUnavailable(reason) }
+            }
             widget.onContinue = {
+                reportEnterCodeResult(state, it)
                 enableBottomSheetAnimation()
                 widget.onContinue = null
                 widget.onBottomSheetDismiss = null
@@ -306,6 +354,7 @@ class NfcSessionDialog(
                 postUI(msTime = 200) { state.callback(it) }
             }
 
+            reportEnterCodeOpened(state)
             setStateAndShow(state, headerWidget, widget)
             performHapticFeedback()
         }
@@ -315,6 +364,7 @@ class NfcSessionDialog(
         postUI {
             // the user may have typed and sent a code while the password manager sheet was open
             if (currentState !is SessionViewDelegateState.PinRequested) return@postUI
+            isSavedAccessCodeSubmitted = true
             pinCodeRequestWidgetV2?.submitSavedCode(code)
         }
     }
@@ -358,9 +408,10 @@ class NfcSessionDialog(
             widget.onBottomSheetDismiss = null
             widget.onSave = null
             setStateAndShow(getEmptyOnReadyEvent(), headerWidget, touchCardWidget, messageWidget)
-            postUI(msTime = 200) { state.callback(CompletionResult.Success(code.trim())) }
+            postUI(msTime = 200) { state.callback(CompletionResult.Success(state.normalize(code))) }
         }
 
+        reportNewCodeOpened(state)
         setStateAndShow(state, widget)
         performHapticFeedback()
     }
@@ -407,9 +458,10 @@ class NfcSessionDialog(
             pinCodeSetChangeWidget.onSave = null
 
             setStateAndShow(getEmptyOnReadyEvent(), headerWidget, touchCardWidget, messageWidget)
-            postUI(msTime = 200) { state.callback(CompletionResult.Success(it.trim())) }
+            postUI(msTime = 200) { state.callback(CompletionResult.Success(state.normalize(it))) }
         }
 
+        reportNewCodeOpened(state)
         setStateAndShow(state, headerWidget, pinCodeSetChangeWidget)
         performHapticFeedback()
     }
@@ -483,6 +535,7 @@ class NfcSessionDialog(
 
         welcomeBackWidget.onConfirm = {
             welcomeBackWidget.onConfirm = null
+            userCodeAnalytics?.onButtonTapped(Button.ActivatedEarlier, Screen.AlreadyActivated)
             welcomeBackContainer.hide()
             taskContainer.show()
             findDesignBottomSheetView()?.let { it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT }
@@ -492,6 +545,7 @@ class NfcSessionDialog(
 
         welcomeBackWidget.onJustBoughtClick = {
             welcomeBackWidget.onJustBoughtClick = null
+            userCodeAnalytics?.onButtonTapped(Button.NewWallet, Screen.AlreadyActivated)
             urlOpener.openUrlExternalBrowser(getPreactivatedWalletsUrl(context))
             welcomeBackContainer.hide()
             taskContainer.show()
@@ -502,13 +556,59 @@ class NfcSessionDialog(
 
         welcomeBackWidget.onClose = {
             welcomeBackWidget.onClose = null
-            welcomeBackContainer.hide()
-            taskContainer.show()
-            findDesignBottomSheetView()?.let { it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT }
-            dismissInternal()
-            callback.invoke(CompletionResult.Failure(TangemSdkError.UserCancelled()))
+            userCodeAnalytics?.onButtonTapped(Button.Close, Screen.AlreadyActivated)
+            closeAlreadyActivated(callback)
         }
+
+        welcomeBackWidget.onSupport = {
+            welcomeBackWidget.onSupport = null
+            closeAlreadyActivated(callback)
+            onSupportRequested?.invoke(CardSdkSupportRequest.AlreadyActivated)
+        }
+        userCodeAnalytics?.onScreenOpened(Screen.AlreadyActivated)
         setStateAndShow(state, welcomeBackWidget)
+    }
+
+    private fun reportEnterCodeOpened(state: SessionViewDelegateState.PinRequested) {
+        isSavedAccessCodeSubmitted = false
+        if (state.type == UserCodeType.AccessCode) userCodeAnalytics?.onScreenOpened(Screen.EnterAccessCode)
+    }
+
+    private fun reportEnterCodeResult(state: SessionViewDelegateState.PinRequested, result: CompletionResult<String>) {
+        val analytics = userCodeAnalytics ?: return
+        if (state.type != UserCodeType.AccessCode) return
+        when {
+            result is CompletionResult.Success -> {
+                val inputMethod = if (isSavedAccessCodeSubmitted) InputMethod.Autofill else InputMethod.Typed
+                analytics.onAccessCodeSubmitted(inputMethod)
+            }
+            result.isUserForgotTheCode() -> analytics.onResetCodesStarted()
+        }
+    }
+
+    private fun reportForgotTapped(state: SessionViewDelegateState.PinRequested) {
+        if (state.type == UserCodeType.AccessCode) {
+            userCodeAnalytics?.onButtonTapped(Button.ForgotCode, Screen.EnterAccessCode)
+        }
+    }
+
+    private fun reportEnterCodeClosed(state: SessionViewDelegateState.PinRequested) {
+        if (state.type == UserCodeType.AccessCode) userCodeAnalytics?.onEnterAccessCodeClosed()
+    }
+
+    private fun reportNewCodeOpened(state: SessionViewDelegateState.PinChangeRequested) {
+        if (state.type == UserCodeType.AccessCode) userCodeAnalytics?.onScreenOpened(Screen.ChangeAccessCodeNewCode)
+    }
+
+    private fun CompletionResult<String>.isUserForgotTheCode(): Boolean =
+        this is CompletionResult.Failure && error is TangemSdkError.UserForgotTheCode
+
+    private fun closeAlreadyActivated(callback: CompletionCallback<Unit>) {
+        welcomeBackContainer.hide()
+        taskContainer.show()
+        findDesignBottomSheetView()?.let { it.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT }
+        dismissInternal()
+        callback.invoke(CompletionResult.Failure(TangemSdkError.UserCancelled()))
     }
 
     override fun setStateAndShow(
@@ -589,6 +689,10 @@ class NfcSessionDialog(
         return "https://tangem.com/embed/$actualLanguage/blog/post/preactivated-wallets/" +
             "?utm_source=tangem-app&utm_medium=app" +
             "&utm_campaign=articles-sdk-$actualLanguage&utm_content=devicelang-$deviceLang"
+    }
+
+    private fun SessionViewDelegateState.PinChangeRequested.normalize(code: String): String {
+        return normalizeUserCode(code, type, featureToggles.isAccessCodeEdgeSpacesEnabled)
     }
 
     private companion object {

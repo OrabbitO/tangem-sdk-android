@@ -657,6 +657,7 @@ class CardSession(
         AuthorizeWithPINTask().run(this) { authorizeResult ->
             when (authorizeResult) {
                 is CompletionResult.Success -> {
+                    viewDelegate.onAccessCodeAccepted()
                     requestCardAccessTokensIfNeeded(callback)
                 }
                 is CompletionResult.Failure -> {
@@ -846,6 +847,7 @@ class CardSession(
     // MARK: - Wrong user code handling
 
     fun handleWrongUserCode(type: UserCodeType, callback: CompletionCallback<Unit>) {
+        viewDelegate.onUserCodeRejected(type)
         pause()
         val isFirstAttempt = isEnterCodeFirstAttempt(type)
         when (type) {
@@ -1117,7 +1119,6 @@ class CardSession(
             when (result) {
                 is CompletionResult.Success -> {
                     Log.session { "requestUserCode: Success" }
-                    viewDelegate.onUserCodeEntered(type = type, cardId = cardId, code = result.data)
                     updateEnvironment(type, result.data)
                     callback(CompletionResult.Success(Unit))
                 }
@@ -1130,6 +1131,7 @@ class CardSession(
                                 is CompletionResult.Success -> {
                                     updateEnvironment(type, restoreCodeResult.data)
                                     resetCodesController = null
+                                    resumeReaderAfterRestore()
                                     callback(CompletionResult.Success(Unit))
                                 }
                                 is CompletionResult.Failure -> {
@@ -1187,6 +1189,20 @@ class CardSession(
         when (type) {
             UserCodeType.AccessCode -> environment.accessCode = userCode
             UserCodeType.Passcode -> environment.passcode = userCode
+        }
+    }
+
+    // the restore runs its own sessions on the shared reader and view, which leave both closed
+    private fun resumeReaderAfterRestore() {
+        reader.scope = scope
+        reader.startSession()
+        runBlocking {
+            viewDelegate.onSessionStarted(
+                cardId = cardId,
+                message = initialMessage,
+                enableHowTo = environment.config.howToIsEnabled,
+                productType = environment.config.productType,
+            )
         }
     }
 

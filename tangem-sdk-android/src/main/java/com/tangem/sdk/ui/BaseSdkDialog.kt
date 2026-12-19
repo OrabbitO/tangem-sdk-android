@@ -1,9 +1,11 @@
 package com.tangem.sdk.ui
 
 import android.content.Context
+import android.graphics.Outline
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import androidx.transition.TransitionManager
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.tangem.Log
@@ -39,6 +41,17 @@ open class BaseSdkDialog(context: Context) : BottomSheetDialog(context) {
 
     protected fun findDesignBottomSheetView(): View? {
         return delegate.findViewById(com.google.android.material.R.id.design_bottom_sheet)
+    }
+
+    protected fun roundBottomSheetTopCorners() {
+        val bottomSheet = findDesignBottomSheetView() ?: return
+        val radius = context.resources.getDimension(R.dimen.bottom_sheet_corner_radius)
+        bottomSheet.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height + radius.toInt(), radius)
+            }
+        }
+        bottomSheet.clipToOutline = true
     }
 
     protected fun performHapticFeedback() {

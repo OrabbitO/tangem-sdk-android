@@ -3,6 +3,7 @@ package com.tangem.sdk.ui.widget
 import android.view.View
 import android.widget.TextView
 import com.tangem.common.extensions.VoidCallback
+import com.tangem.sdk.CARD_ID_SUFFIX_PREFIX
 import com.tangem.sdk.R
 import com.tangem.sdk.SessionViewDelegateState
 
@@ -22,9 +23,5 @@ class AccessCodeChangedWidget(mainView: View) : BaseSessionDelegateStateWidget(m
         tvMessage.text = params.cardIdSuffix
             ?.let { getFormattedString(R.string.reset_codes_success_body_format, "$CARD_ID_SUFFIX_PREFIX$it") }
             ?: getString(R.string.reset_codes_success_body)
-    }
-
-    private companion object {
-        const val CARD_ID_SUFFIX_PREFIX = "••"
     }
 }
